@@ -1,22 +1,24 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { PlanningActionItem, StaffRoleType } from "@/types";
+import type { PlanningActionItem, StaffRoleType } from "@/types";
 
 interface ActionModalProps {
   action: PlanningActionItem | null;
   currentRole: StaffRoleType;
   onClose: () => void;
+  onNavigateModule?: (tabId: string) => void;
 }
 
 export const ActionModal: React.FC<ActionModalProps> = ({
   action,
   currentRole,
   onClose,
+  onNavigateModule,
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && action) {
         onClose();
       }
     };
@@ -51,7 +53,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                   {action.previewTitle}
                 </h3>
                 <span className="modal-eyebrow-sub">
-                  Berry Blush Supply Chain Workflow
+                  Berry Blush Live Database Evaluation
                 </span>
               </div>
             </div>
@@ -73,7 +75,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
             <p className="modal-detail-text">{action.operationalDetail}</p>
 
             <div className="modal-checklist-card">
-              <span className="modal-checklist-title">Verification Checkpoints</span>
+              <span className="modal-checklist-title">Live Line Items &amp; Verification</span>
               {action.keyCheckpoints.map((pt, idx) => (
                 <div key={idx} className="modal-checklist-item">
                   <span className="modal-check-bullet">&bull;</span>
@@ -84,19 +86,29 @@ export const ActionModal: React.FC<ActionModalProps> = ({
 
             <div className="modal-operator-strip">
               <span>Operator: <strong>{currentRole}</strong></span>
-              <span>Channel: <em>Staff-Encoded Social Feeds</em></span>
+              <span>Source: <em>Supabase PostgreSQL</em></span>
             </div>
           </div>
 
           <div className="modal-footer">
-            <span className="modal-status-label">Ready for sign-off</span>
-            <button type="button" className="modal-primary-btn" onClick={onClose}>
-              Acknowledge &amp; Return
+            <button type="button" className="btn-cancel" onClick={onClose}>
+              Close
             </button>
+            {action.targetTab && onNavigateModule && (
+              <button
+                type="button"
+                className="modal-primary-btn"
+                onClick={() => {
+                  onNavigateModule(action.targetTab!);
+                  onClose();
+                }}
+              >
+                Open Workspace Module &rarr;
+              </button>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 };
-

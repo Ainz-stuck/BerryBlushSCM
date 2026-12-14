@@ -1,69 +1,23 @@
 "use client";
 
 import React from "react";
-import { StaffRoleType } from "@/types";
+import type { AuthenticatedUser } from "@/types";
+import { signOutAction } from "@/app/actions/auth";
 
 interface HeaderProps {
-  currentRole: StaffRoleType;
-  onRoleChange: (role: StaffRoleType) => void;
+  currentUser: AuthenticatedUser;
   onToggleMobileSidebar: () => void;
   isMobileSidebarOpen?: boolean;
 }
 
-export interface RoleDetail {
-  role: StaffRoleType;
-  shortLabel: string;
-  scope: string;
-}
-
-export const ROLE_DETAILS: Record<StaffRoleType, RoleDetail> = {
-  "Owner / Demand Planner": {
-    role: "Owner / Demand Planner",
-    shortLabel: "Owner",
-    scope: "Reviews forecasts, records promo dates, approves planning overrides, views KPI gaps",
-  },
-  "Inventory Staff": {
-    role: "Inventory Staff",
-    shortLabel: "Inventory",
-    scope: "Monitors on-hand/reserved/expiring materials, logs receipts/usage, reviews shortages",
-  },
-  "Purchasing Staff": {
-    role: "Purchasing Staff",
-    shortLabel: "Purchasing",
-    scope: "Reviews forecasted material gaps, checks supplier lead times, creates POs, records partial/full deliveries",
-  },
-  "Order Staff": {
-    role: "Order Staff",
-    shortLabel: "Orders",
-    scope: "Encodes social-media customer requests, checks/releases ingredient reservations, updates fulfillment statuses",
-  },
-  "Administrator": {
-    role: "Administrator",
-    shortLabel: "Admin",
-    scope: "Maintains user accounts, role permissions, and system configuration",
-  },
-};
-
-const ROLES: StaffRoleType[] = [
-  "Owner / Demand Planner",
-  "Inventory Staff",
-  "Purchasing Staff",
-  "Order Staff",
-  "Administrator",
-];
-
 export const Header: React.FC<HeaderProps> = ({
-  currentRole,
-  onRoleChange,
+  currentUser,
   onToggleMobileSidebar,
   isMobileSidebarOpen = false,
 }) => {
-  const activeRoleInfo = ROLE_DETAILS[currentRole];
-
   return (
     <header className="fluid-island-wrap" role="banner">
       <div className="fluid-island-bar">
-        {/* Left: Morphing Hamburger + Artisanal Brand Wordmark */}
         <div className="header-left">
           <button
             type="button"
@@ -105,51 +59,25 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Right: Quiet Channel Status + Role Switcher */}
         <div className="header-right">
           <div
             className="channel-notice-pill"
-            title="Customer orders from Instagram, TikTok, and phone are staff-encoded manually (no external POS API)."
+            title="Authenticated session backed by Supabase PostgreSQL & Row-Level Security."
           >
             <span className="notice-dot" aria-hidden="true" />
-            <span>Manual Social Encoding</span>
+            <span>{currentUser.role}</span>
           </div>
 
-          <div
-            className="role-switcher-pill"
-            title={`Active Role: ${currentRole} — ${activeRoleInfo.scope}`}
-          >
+          <div className="role-switcher-pill" title={`${currentUser.fullName} (${currentUser.email})`}>
             <span className="role-avatar" aria-hidden="true">
-              {currentRole.charAt(0)}
+              {currentUser.fullName.charAt(0).toUpperCase()}
             </span>
-            <select
-              id="staff-role-select"
-              name="staffRole"
-              className="role-select"
-              value={currentRole}
-              onChange={(e) => onRoleChange(e.target.value as StaffRoleType)}
-              aria-label="Select Authorized Internal Role"
-            >
-              {ROLES.map((role) => (
-                <option key={role} value={role} title={ROLE_DETAILS[role].scope}>
-                  {role}
-                </option>
-              ))}
-            </select>
-            <span className="role-arrow" aria-hidden="true">
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </span>
+            <span className="auth-user-name">{currentUser.fullName}</span>
+            <form action={signOutAction}>
+              <button type="submit" className="signout-pill-btn">
+                Sign Out
+              </button>
+            </form>
           </div>
         </div>
       </div>

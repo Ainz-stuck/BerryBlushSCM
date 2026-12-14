@@ -1,81 +1,48 @@
 "use client";
 
-import React, { useState } from "react";
-import { MaterialRecipeConversion } from "@/types";
-
-const WIREFRAME_MATERIALS: MaterialRecipeConversion[] = [
-  {
-    name: "Graham Crackers",
-    unit: "Grams / Packets",
-    usagePerCup: "40g - 55g per cup",
-    conversionFormula: "Forecasted Cups × 45g (avg base crust)",
-    stockStatus: "Pending live sales run",
-  },
-  {
-    name: "Creamy Filling",
-    unit: "Kilograms / Batches",
-    usagePerCup: "90g - 130g per cup",
-    conversionFormula: "Forecasted Cups × 105g (dairy blend)",
-    stockStatus: "Short shelf-life (3 days chilled)",
-  },
-  {
-    name: "Strawberry Toppings",
-    unit: "Kilograms / Tubs",
-    usagePerCup: "30g - 45g compote",
-    conversionFormula: "Forecasted Cups × 35g (berry compote)",
-    stockStatus: "High freshness perishability",
-  },
-  {
-    name: "Transparent Cups & Lids",
-    unit: "Units / Sleeves",
-    usagePerCup: "1 cup + 1 dome lid",
-    conversionFormula: "Forecasted Cups × 1.05 (with 5% buffer)",
-    stockStatus: "Packaging lead time: 3-5 days",
-  },
-];
-
-const SAMPLE_MATERIALS: MaterialRecipeConversion[] = [
-  {
-    name: "Graham Crackers",
-    unit: "Kilograms",
-    usagePerCup: "45g avg",
-    conversionFormula: "23.4 kg required (18.5 kg in stock • Gap: 4.9 kg)",
-    stockStatus: "Reorder scheduled",
-  },
-  {
-    name: "Creamy Filling",
-    unit: "Kilograms",
-    usagePerCup: "105g avg",
-    conversionFormula: "54.6 kg required (9.4 kg in stock • Deficit: 45.2 kg)",
-    stockStatus: "PO #BB-2026-089 pending",
-  },
-  {
-    name: "Strawberry Toppings",
-    unit: "Kilograms",
-    usagePerCup: "35g avg",
-    conversionFormula: "18.2 kg required (6.8 kg in stock • Deficit: 11.4 kg)",
-    stockStatus: "Batch #SB-204 active",
-  },
-  {
-    name: "Transparent Cups & Lids",
-    unit: "Units",
-    usagePerCup: "1 cup + 1 lid",
-    conversionFormula: "546 pcs required (180 in stock • PO In-Transit: 500 pcs)",
-    stockStatus: "Delivery Nov 7",
-  },
-];
+import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { DashboardWorkspaceData } from "@/types";
+import { applyForecastOverrideAction } from "@/app/actions/scm";
 
 interface ForecastReviewCardProps {
+  workspace: DashboardWorkspaceData;
   isSampleDataMode?: boolean;
 }
 
 export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
-  isSampleDataMode = false,
+  workspace,
+  isSampleDataMode = true,
 }) => {
-  const [selectedPromo, setSelectedPromo] = useState<string | null>(null);
-  const [showOverrideModal, setShowOverrideModal] = useState<boolean>(false);
+  const router = useRouter();
+  const [showOverrideModal, setShowOverrideModal] = useState(false);
+  const [overrideError, setOverrideError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
-  const materials = isSampleDataMode ? SAMPLE_MATERIALS : WIREFRAME_MATERIALS;
+  const canApprovePromo =
+    workspace.currentUser.role === "Owner / Demand Planner" ||
+    workspace.currentUser.role === "Administrator";
+
+  const isVerifiedWindow =
+    isSampleDataMode && workspace.operatingDaysCount >= 7;
+
+  const avgDaily = workspace.forecasts.reduce(
+    (sum, r) => sum + r.dailyMovingAvg,
+    0
+  );
+
+  const handleSelectPromo = (promoId: string | null) => {
+    setOverrideError(null);
+    startTransition(async () => {
+      const res = await applyForecastOverrideAction(promoId);
+      if (!res.ok) {
+        setOverrideError(res.error ?? "Failed to update forecast override.");
+        return;
+      }
+      setShowOverrideModal(false);
+      router.refresh();
+    });
+  };
 
   return (
     <section className="bezel-shell" aria-label="Forecast Review and Planning Logic Panel">
@@ -83,42 +50,46 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
         <div className="panel-header-bar">
           <div className="panel-header-titles">
             <h2 className="panel-title">Forecast Review</h2>
-            <span className="panel-subtitle">Planning parameters &amp; recipe BOM conversion</span>
+            <span className="panel-subtitle">Live moving-average checks &amp; BOM gap balance</span>
           </div>
           <span
-            className={`status-pill ${isSampleDataMode ? "status-instock" : "status-reorder"}`}
+            className={`status-pill ${isVerifiedWindow ? "status-instock" : "status-reorder"}`}
           >
             <span className="status-dot" aria-hidden="true" />
-            {isSampleDataMode ? "Calculated Live" : "Awaiting History"}
+            {isSampleDataMode
+              ? isVerifiedWindow
+                ? "Calculated Live"
+                : "Low History"
+              : "Schema View"}
           </span>
         </div>
 
         <div className="review-card-body">
-          {/* Diagnostic Block 1: Promotion or event */}
+          {/* 1. Promotion or event override */}
           <div className="review-param-item">
             <div className="param-label-row">
               <span className="param-title">Promotion or event</span>
               <span className="editorial-tag-pill">
-                {isSampleDataMode || selectedPromo ? "Planner Override" : "Manual Governance"}
+                {workspace.activePromoLabel ? "Override Applied" : "Manual Governance"}
               </span>
             </div>
 
             <div className="param-value-box">
               <span className="param-value-text">
-                {selectedPromo
-                  ? selectedPromo
-                  : isSampleDataMode
-                  ? "Campus Sports Festival (+60% Surge)"
+                {isSampleDataMode
+                  ? workspace.activePromoLabel ?? "Baseline (No override selected)"
                   : "[No event selected]"}
               </span>
-              <button
-                type="button"
-                className="param-secondary-action-btn"
-                onClick={() => setShowOverrideModal(true)}
-                aria-label="Select School Event or Holiday Override"
-              >
-                Select School Event / Holiday &rarr;
-              </button>
+              {canApprovePromo && (
+                <button
+                  type="button"
+                  className="param-secondary-action-btn"
+                  onClick={() => setShowOverrideModal(true)}
+                  aria-label="Select School Event or Holiday Override"
+                >
+                  Select School Event / Holiday &rarr;
+                </button>
+              )}
             </div>
 
             <p className="param-helper-text">
@@ -126,7 +97,7 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
             </p>
           </div>
 
-          {/* Diagnostic Block 2: Forecast method */}
+          {/* 2. Forecast method */}
           <div className="review-param-item">
             <div className="param-label-row">
               <span className="param-title">Forecast method</span>
@@ -135,28 +106,28 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
 
             <div className="param-value-box">
               <span className="param-value-text">
-                Moving average <span className="param-value-sub">(&Sigma; 7-day sales &divide; 7)</span>
+                Moving average <span className="param-value-sub">(&Sigma; completed 7d sales &divide; 7)</span>
               </span>
               <span className="param-stat-badge tabular-figure">
-                {isSampleDataMode ? "74.3 cups/day" : "7-Day Baseline"}
+                {isSampleDataMode ? `${avgDaily.toFixed(1)} units/day` : "--"}
               </span>
             </div>
           </div>
 
-          {/* Diagnostic Block 3: Data quality */}
+          {/* 3. Data quality */}
           <div className="review-param-item">
             <div className="param-label-row">
               <span className="param-title">Data quality</span>
-              <span className={`status-pill ${isSampleDataMode ? "status-instock" : "status-reorder"}`}>
+              <span className={`status-pill ${isVerifiedWindow ? "status-instock" : "status-reorder"}`}>
                 <span className="status-dot" aria-hidden="true" />
-                {isSampleDataMode ? "Verified 7-Day Window" : "Provisional / Low Confidence"}
+                {isVerifiedWindow ? "Verified 7-Day Window" : "Provisional / Low Confidence"}
               </span>
             </div>
 
-            <div className={`param-value-box ${isSampleDataMode ? "box-emerald" : "box-amber"}`}>
+            <div className={`param-value-box ${isVerifiedWindow ? "box-emerald" : "box-amber"}`}>
               <div className="data-quality-status-row">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  {isSampleDataMode ? (
+                  {isVerifiedWindow ? (
                     <path d="M20 6 9 17l-5-5" />
                   ) : (
                     <>
@@ -167,20 +138,22 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
                   )}
                 </svg>
                 <span className="data-quality-title">
-                  {isSampleDataMode ? "7 / 7 Operating Days Verified" : "Insufficient history until available"}
+                  {isSampleDataMode
+                    ? `${workspace.operatingDaysCount} / 7 Operating Days Logged`
+                    : "Insufficient history until available"}
                 </span>
               </div>
               <span className="param-stat-badge tabular-figure">
-                {isSampleDataMode ? "MAPE 7.6%" : "< 7 Days"}
+                {isSampleDataMode ? workspace.confidenceStatus : "< 7 Days"}
               </span>
             </div>
 
             <p className="param-helper-text">
-              Shows &apos;Provisional / Low Confidence&apos; when fewer than 7 reliable operating days are recorded; no unverified seasonal patterns are claimed.
+              Shows &apos;Provisional / Low Confidence&apos; when fewer than 7 reliable operating days are recorded; cancelled orders are excluded.
             </p>
           </div>
 
-          {/* Diagnostic Block 4: Required materials */}
+          {/* 4. Required materials (Live BOM Conversion & Gap Formula) */}
           <div className="review-param-item">
             <div className="param-label-row">
               <div className="param-title-with-tooltip">
@@ -193,14 +166,26 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
                   ?
                 </span>
               </div>
-              <span className="editorial-tag-pill">Recipe Conversion</span>
+              <span className="editorial-tag-pill">Live BOM Balance</span>
             </div>
 
             <div className="materials-grid">
-              {materials.map((mat) => (
-                <div key={mat.name} className="material-chip" title={mat.stockStatus}>
-                  <span className="material-chip-name">{mat.name}</span>
-                  <span className="material-chip-detail tabular-figure">{mat.conversionFormula}</span>
+              {workspace.materialGaps.slice(0, 4).map((gap) => (
+                <div
+                  key={gap.materialId}
+                  className="material-chip"
+                  title={`On-Hand: ${gap.onHandQty}, Reserved: ${gap.reservedQty}, Incoming PO: ${gap.incomingPoQty}`}
+                >
+                  <span className="material-chip-name">{gap.materialName}</span>
+                  <span className="material-chip-detail tabular-figure">
+                    {isSampleDataMode
+                      ? `${gap.requiredQty} ${gap.unit} req · ${
+                          gap.shortageQty > 0
+                            ? `Short ${gap.shortageQty} ${gap.unit}`
+                            : `Proj Avail ${gap.projectedAvailableQty} ${gap.unit}`
+                        }`
+                      : `Recipe × Forecast`}
+                  </span>
                 </div>
               ))}
             </div>
@@ -245,45 +230,34 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
 
                 <div className="override-modal-body">
                   <p className="override-notice-box">
-                    <strong>Planner Authorization Required:</strong> Automatic AI surge estimation is disabled. Manual overrides directly recalculate supplier purchase advisories.
+                    <strong>Planner Authorization Required:</strong> Selecting an event updates PostgreSQL <code>demand_forecasts</code> immediately using the event surge multiplier.
                   </p>
 
+                  {overrideError && (
+                    <div className="auth-alert auth-alert-error">{overrideError}</div>
+                  )}
+
                   <div className="override-events-list">
-                    {[
-                      {
-                        title: "University Sports Festival",
-                        date: "Nov 14 - Nov 16",
-                        surge: "+60% Surge",
-                        desc: "High foot traffic on campus; heavy demand for Mini (8oz) & Classic (12oz) cups.",
-                      },
-                      {
-                        title: "Alumni Homecoming Weekend",
-                        date: "Nov 21 - Nov 23",
-                        surge: "+45% Surge",
-                        desc: "Pre-order bundles for alumni gatherings; spikes demand for Celebration Packs.",
-                      },
-                      {
-                        title: "National Valentine / Sweetest Day Promo",
-                        date: "Dec 01 - Dec 05",
-                        surge: "+80% Surge",
-                        desc: "Peak holiday strawberry compote and deluxe cream reservation wave.",
-                      },
-                    ].map((event) => (
+                    {workspace.promotions.map((promo) => (
                       <button
-                        key={event.title}
+                        key={promo.id}
                         type="button"
+                        disabled={isPending}
                         className="override-event-card"
-                        onClick={() => {
-                          setSelectedPromo(`${event.title} (${event.surge})`);
-                          setShowOverrideModal(false);
-                        }}
+                        onClick={() => handleSelectPromo(promo.id)}
                       >
                         <div className="override-event-header">
-                          <strong>{event.title}</strong>
-                          <span className="override-surge-pill">{event.surge}</span>
+                          <strong>{promo.eventName}</strong>
+                          <span className="override-surge-pill">
+                            {promo.surgeMultiplier.toFixed(2)}x
+                          </span>
                         </div>
-                        <span className="override-date-text">{event.date}</span>
-                        <p className="override-desc-text">{event.desc}</p>
+                        <span className="override-date-text">
+                          {promo.startDate} &ndash; {promo.endDate} ({promo.status})
+                        </span>
+                        {promo.notes && (
+                          <p className="override-desc-text">{promo.notes}</p>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -292,20 +266,18 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
                 <div className="override-modal-footer">
                   <button
                     type="button"
+                    disabled={isPending}
                     className="btn-cancel"
-                    onClick={() => {
-                      setSelectedPromo(null);
-                      setShowOverrideModal(false);
-                    }}
+                    onClick={() => handleSelectPromo(null)}
                   >
-                    Clear Override
+                    {isPending ? "Updating..." : "Clear Override (Baseline 1.0x)"}
                   </button>
                   <button
                     type="button"
                     className="modal-primary-btn"
                     onClick={() => setShowOverrideModal(false)}
                   >
-                    Done
+                    Close
                   </button>
                 </div>
               </div>

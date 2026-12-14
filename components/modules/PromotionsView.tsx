@@ -1,69 +1,207 @@
 "use client";
 
-import React from "react";
-import { MOCK_PROMOTIONS } from "@/data/mockData";
+import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { DashboardWorkspaceData } from "@/types";
+import {
+  applyForecastOverrideAction,
+  upsertPromotionAction,
+} from "@/app/actions/scm";
 
-export const PromotionsView: React.FC = () => {
+interface PromotionsViewProps {
+  workspace: DashboardWorkspaceData;
+}
+
+export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [showAdd, setShowAdd] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [eventName, setEventName] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [surgeMultiplier, setSurgeMultiplier] = useState("1.40");
+  const [targetProductId, setTargetProductId] = useState("");
+  const [status, setStatus] = useState("Upcoming");
+  const [notes, setNotes] = useState("");
+
+  const toggleAddForm = () => {
+    setShowAdd((prev) => {
+      const next = !prev;
+      if (next && !startDate) {
+        const now = new Date();
+        setStartDate(now.toISOString().slice(0, 10));
+        setEndDate(new Date(now.getTime() + 2 * 86400000).toISOString().slice(0, 10));
+      }
+      return next;
+    });
+  };
+
+  const canManage = ["Owner / Demand Planner", "Administrator"].includes(
+    workspace.currentUser.role
+  );
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await upsertPromotionAction({
+        eventName,
+        startDate,
+        endDate,
+        surgeMultiplier: Number(surgeMultiplier),
+        targetProductId: targetProductId || null,
+        status,
+        notes,
+      });
+      if (!res.ok) {
+        setFeedback(res.error ?? "Failed to save promotion.");
+        return;
+      }
+      setShowAdd(false);
+      setEventName("");
+      setNotes("");
+      setFeedback("Promotion calendar event saved.");
+      router.refresh();
+    });
+  };
+
+  const handleApplyToForecast = (promoId: string | null) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await applyForecastOverrideAction(promoId);
+      setFeedback(
+        res.ok
+          ? promoId
+            ? "Promotional surge multiplier applied to demand forecast."
+            : "Demand forecast reset to baseline (1.00x)."
+          : res.error ?? "Update failed."
+      );
+      router.refresh();
+    });
+  };
+
   return (
     <div className="module-view-card">
       <div className="module-header-bar">
         <div className="module-header-titles">
           <h2 className="module-header-title">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2v20" />
-              <path d="m17 5-5-3-5 3v14l5 3 5-3V5Z" />
+              <rect x="3" y="4" width="18" height="17" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
-            Promotions &amp; Event Overrides
+            Promotions &amp; Calendar Overrides
           </h2>
           <span className="module-header-subtitle">
-            Manual demand surge coefficients for school festivals, holiday seasons, and social flash sales
+            School festivals, holidays, and approved planner surge multipliers
           </span>
         </div>
+
+        {canManage && (
+          <div className="module-header-actions">
+            {workspace.activePromoId && (
+              <button
+                type="button"
+                className="btn-cancel"
+                disabled={isPending}
+                onClick={() => handleApplyToForecast(null)}
+              >
+                Reset Baseline (1.00x)
+              </button>
+            )}
+            <button
+              type="button"
+              className="mode-toggle-btn"
+              onClick={toggleAddForm}
+            >
+              {showAdd ? "Cancel" : "+ Add Event"}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="module-content-body module-list-stack">
-        {MOCK_PROMOTIONS.map((promo) => (
-          <div key={promo.id} className="module-item-card">
-            <div className="module-item-info">
-              <div className="module-item-title-row">
-                <h3 className="module-item-title">
-                  {promo.eventName}
-                </h3>
-                <span
-                  className={`status-pill ${
-                    promo.status === "Active"
-                      ? "status-instock"
-                      : promo.status === "Upcoming"
-                      ? "status-active"
-                      : "status-reorder"
-                  }`}
-                >
-                  {promo.status}
-                </span>
-              </div>
-              <p className="module-item-desc">
-                {promo.notes}
-              </p>
-              <div className="module-item-target">
-                Target Product: {promo.targetProduct}
-              </div>
-            </div>
+        {feedback && <div className="inline-feedback-banner">{feedback}</div>}
 
-            <div className="module-item-stats">
-              <div className="pricing-metric-label">
-                Surge Multiplier
+        {showAdd && (
+          <form onSubmit={handleSave} className="inline-crud-card">
+            <div className="inline-crud-grid">
+              <div className="auth-field"><label htmlFor="pr-name">Event Name</label><input id="pr-name" value={eventName} onChange={(e) => setEventName(e.target.value)} required /></div>
+              <div className="auth-field"><label htmlFor="pr-start">Start Date</label><input id="pr-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required /></div>
+              <div className="auth-field"><label htmlFor="pr-end">End Date</label><input id="pr-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required /></div>
+              <div className="auth-field"><label htmlFor="pr-mult">Multiplier (0.5 - 5.0)</label><input id="pr-mult" type="number" min={0.5} max={5} step="0.05" value={surgeMultiplier} onChange={(e) => setSurgeMultiplier(e.target.value)} required /></div>
+              <div className="auth-field">
+                <label htmlFor="pr-prod">Target Product</label>
+                <select id="pr-prod" value={targetProductId} onChange={(e) => setTargetProductId(e.target.value)}>
+                  <option value="">All Products</option>
+                  {workspace.products.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
               </div>
-              <div className="module-item-surge-val">
-                {promo.demandSurgeMultiplier}
+              <div className="auth-field">
+                <label htmlFor="pr-stat">Status</label>
+                <select id="pr-stat" value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <option value="Draft">Draft</option>
+                  <option value="Upcoming">Upcoming</option>
+                  <option value="Active">Active</option>
+                </select>
               </div>
-              <div className="module-item-sub">
-                {promo.dateRange}
+              <div className="auth-field"><label htmlFor="pr-note">Planner Notes</label><input id="pr-note" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+            </div>
+            <div className="inline-crud-actions">
+              <button type="submit" className="modal-primary-btn" disabled={isPending}>Save Promotion</button>
+            </div>
+          </form>
+        )}
+
+        {workspace.promotions.map((promo) => {
+          const isApplied = workspace.activePromoId === promo.id;
+          return (
+            <div key={promo.id} className="module-item-card">
+              <div className="module-item-info">
+                <div className="module-item-title-row">
+                  <h3 className="module-item-title">{promo.eventName}</h3>
+                  <span
+                    className={`status-pill ${
+                      isApplied
+                        ? "status-instock"
+                        : promo.status === "Active"
+                        ? "status-active"
+                        : "status-reorder"
+                    }`}
+                  >
+                    {isApplied ? "Applied to Forecast" : promo.status}
+                  </span>
+                </div>
+                <p className="module-item-desc">{promo.notes ?? "Manual demand planner override"}</p>
+                <div className="module-item-target">
+                  Scope: {promo.targetProductName ?? "All Dessert Products"} &bull; {promo.startDate} to {promo.endDate}
+                </div>
+              </div>
+
+              <div className="module-item-stats">
+                <div className="pricing-metric-label">Surge Multiplier</div>
+                <div className="module-item-surge-val">{promo.surgeMultiplier.toFixed(2)}x</div>
+                {canManage && !isApplied && (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    className="mini-action-btn is-berry"
+                    style={{ marginTop: "6px" }}
+                    onClick={() => handleApplyToForecast(promo.id)}
+                  >
+                    Apply to Forecast
+                  </button>
+                )}
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
 };
-

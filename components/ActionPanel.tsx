@@ -1,71 +1,95 @@
 "use client";
 
 import React from "react";
-import { PlanningActionItem } from "@/types";
+import type { DashboardWorkspaceData, PlanningActionItem } from "@/types";
 
 interface ActionPanelProps {
+  workspace: DashboardWorkspaceData;
   onTriggerAction: (action: PlanningActionItem) => void;
 }
 
-export const PLANNING_ACTIONS: PlanningActionItem[] = [
-  {
-    id: "action-demand",
-    label: "Review predicted demand",
-    description: "Opens forecast vs. actual comparison and promotional override review",
-    previewTitle: "Predicted Demand Inspection & Promo Override Review",
-    operationalDetail:
-      "Evaluates 7-day moving-average baseline demand against historical completed sales and validates pending school event/holiday promotional multipliers. All promo overrides require manual Demand Planner authorization.",
-    keyCheckpoints: [
-      "Validate completeness of trailing 7-day daily completed sales",
-      "Filter out cancelled, refunded, or duplicate social-media orders",
-      "Review and approve manual promotional surge overrides for school events",
-    ],
-  },
-  {
-    id: "action-gap",
-    label: "Check material gap",
-    description: "Runs recipe-based conversion (Planned Cups × Recipe Units per Cup) against usable stock and reservations",
-    previewTitle: "Recipe Bill of Materials Gap & Usable Stock Balance",
-    operationalDetail:
-      "Calculates recipe ingredient conversion: Planned Cups × Recipe Units per Cup. Determines net deficit via formula: Projected Available = On-Hand − Confirmed Reservations + Expected PO Receipts before need date.",
-    keyCheckpoints: [
-      "Crushed Graham Cracker: 40g-55g per cup base crust requirement",
-      "Creamy Filling: 90g-130g dairy blend with 72-hour chilled shelf life",
-      "Strawberry Topping: 30g-45g fresh compote with zero shelf-life carryover",
-      "Transparent Cups & Dome Lids: 1:1 cup/lid packaging count with 5% safety buffer",
-    ],
-  },
-  {
-    id: "action-suppliers",
-    label: "Review supplier lead times",
-    description: "Compares material need-by dates against supplier delivery lead times to flag late replenishment risks",
-    previewTitle: "Supplier Delivery Lead Times & Late Replenishment Audit",
-    operationalDetail:
-      "Compares material need-by dates against supplier delivery lead times to prevent late stockouts of perishable ingredients and custom transparent packaging.",
-    keyCheckpoints: [
-      "Valley Dairy Supplies: 24h lead time for whipping & condensed milk blend",
-      "Golden Crust Bakery: 48h lead time for bulk crushed honey graham crackers",
-      "CrystalPack Containers: 5 business days lead time for custom transparent cups & lids",
-      "FreshFarms Strawberry Co.: 24h delivery for freshly harvested strawberries",
-    ],
-  },
-  {
-    id: "action-approve",
-    label: "Approve purchase order",
-    description: "Reviews advisory purchase shortage quantities (max(0, Required − Projected Available)), shelf life, and minimum order sizes for human approval",
-    previewTitle: "Purchase Order Approval & Supplier Dispatch",
-    operationalDetail:
-      "Reviews advisory purchase shortage quantities via formula: Advisory PO = max(0, Required − Projected Available). Enforces human-in-the-loop review for shelf life and supplier minimum order quantities (MOQ).",
-    keyCheckpoints: [
-      "Enforce advisory shortage formula: max(0, Required − Projected Available)",
-      "Verify perishable shelf life constraints (prevent over-ordering dairy & berries)",
-      "Reconcile against supplier Minimum Order Quantities (MOQs)",
-      "Record generated PO in system ledger for receiving dock verification",
-    ],
-  },
-];
+export const ActionPanel: React.FC<ActionPanelProps> = ({
+  workspace,
+  onTriggerAction,
+}) => {
+  const shortages = workspace.materialGaps.filter((g) => g.shortageQty > 0);
+  const lateSuppliers = shortages.filter((g) => g.lateRisk);
+  const openPos = workspace.purchaseOrders.filter((p) =>
+    ["Pending Approval", "Approved", "Dispatched", "Partially Received"].includes(p.status)
+  );
+  const totalForecast = workspace.forecasts.reduce(
+    (sum, r) => sum + (r.adjusted7dUnits || r.next7dPredictedUnits),
+    0
+  );
 
-export const ActionPanel: React.FC<ActionPanelProps> = ({ onTriggerAction }) => {
+  const actions: PlanningActionItem[] = [
+    {
+      id: "action-demand",
+      label: "Review predicted demand",
+      description: "Inspect 7-day rolling forecast vs completed sales & promo overrides",
+      previewTitle: "Predicted Demand & Promo Override Check",
+      operationalDetail: `Live PostgreSQL rollup predicts ${totalForecast} units across ${workspace.operatingDaysCount} valid operating day(s) (${workspace.confidenceStatus}).${
+        workspace.activePromoLabel
+          ? ` Active override: ${workspace.activePromoLabel}.`
+          : " Baseline 1.00x multiplier active."
+      }`,
+      keyCheckpoints: workspace.forecasts.map(
+        (f) => `${f.productName}: ${f.last7dUnits} sold last 7d -> ${f.adjusted7dUnits || f.next7dPredictedUnits} forecast`
+      ),
+      targetTab: "promotions",
+    },
+    {
+      id: "action-gap",
+      label: "Check material gap",
+      description: "Run recipe conversion against usable on-hand stock & reservations",
+      previewTitle: `Recipe Material Gap (${shortages.length} Shortages)`,
+      operationalDetail:
+        shortages.length > 0
+          ? `Recipe BOM conversion flags ${shortages.length} material deficit(s) where Projected Available (On-Hand − Reserved + Incoming POs) falls below 7-day demand.`
+          : "All tracked recipe materials currently cover projected 7-day demand.",
+      keyCheckpoints:
+        shortages.length > 0
+          ? shortages.map(
+              (s) =>
+                `${s.materialName}: Need ${s.requiredQty} ${s.unit}, Proj Avail ${s.projectedAvailableQty} ${s.unit} (Short ${s.shortageQty} ${s.unit})`
+            )
+          : ["Zero projected deficits across current BOM materials."],
+      targetTab: "inventory",
+    },
+    {
+      id: "action-suppliers",
+      label: "Review supplier lead times",
+      description: "Compare replenishment need dates against vendor delivery lead times",
+      previewTitle: `Supplier Lead Time Check (${lateSuppliers.length} Risk Flags)`,
+      operationalDetail:
+        lateSuppliers.length > 0
+          ? `${lateSuppliers.length} shortage item(s) come from vendors with >= 3 day lead times and require early PO release.`
+          : "All vendor delivery lead times match current replenishment schedules.",
+      keyCheckpoints: workspace.suppliers.map(
+        (s) => `${s.vendorName} (${s.category}): ${s.leadTimeDays}d lead time, MOQ ${s.minimumOrderQty} ${s.unit}`
+      ),
+      targetTab: "suppliers",
+    },
+    {
+      id: "action-approve",
+      label: "Approve purchase order",
+      description: "Review advisory PO shortage quantities & open replenishment orders",
+      previewTitle: `Advisory Purchase Orders (${openPos.length} Open POs)`,
+      operationalDetail:
+        shortages.length > 0
+          ? `Recommended PO quantities calculated as max(shortage, supplier MOQ) for ${shortages.length} deficit material(s).`
+          : "No urgent gap POs needed; review open inbound purchase orders.",
+      keyCheckpoints:
+        shortages.length > 0
+          ? shortages.map(
+              (s) =>
+                `Advisory PO -> ${s.materialName}: Order ${s.advisoryOrderQty} ${s.unit} from ${s.supplierName ?? "Unassigned Vendor"}`
+            )
+          : openPos.map((po) => `${po.poNumber} (${po.vendorName}): ${po.status}`),
+      targetTab: "purchaseOrders",
+    },
+  ];
+
   const renderActionIcon = (id: string) => {
     const props = {
       width: 16,
@@ -120,14 +144,14 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({ onTriggerAction }) => 
           <div className="action-panel-title-group">
             <h2 className="panel-title">Suggested Planning Actions</h2>
             <span className="panel-subtitle">
-              Sequential supply-balance reviews unlocked by the current rolling forecast
+              Live replenishment signals computed from orders, BOM conversions &amp; open POs
             </span>
           </div>
           <span className="editorial-tag-pill">Planner Workflow</span>
         </div>
 
         <div className="action-buttons-grid">
-          {PLANNING_ACTIONS.map((action) => (
+          {actions.map((action) => (
             <button
               key={action.id}
               type="button"
@@ -161,4 +185,3 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({ onTriggerAction }) => 
     </section>
   );
 };
-

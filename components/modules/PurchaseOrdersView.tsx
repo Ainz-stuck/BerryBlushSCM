@@ -1,9 +1,146 @@
 "use client";
 
-import React from "react";
-import { MOCK_PURCHASE_ORDERS } from "@/data/mockData";
+import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { DashboardWorkspaceData, PurchaseOrderRecord } from "@/types";
+import {
+  approvePurchaseOrderAction,
+  createPurchaseOrderAction,
+  receivePurchaseOrderAction,
+  supplierAcknowledgePoAction,
+} from "@/app/actions/scm";
 
-export const PurchaseOrdersView: React.FC = () => {
+interface PurchaseOrdersViewProps {
+  workspace: DashboardWorkspaceData;
+}
+
+export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
+  workspace,
+}) => {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+
+  const [supplierId, setSupplierId] = useState(workspace.suppliers[0]?.id ?? "");
+  const [materialId, setMaterialId] = useState(workspace.materials[0]?.id ?? "");
+  const [orderedQty, setOrderedQty] = useState("20");
+  const [expectedDelivery, setExpectedDelivery] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const toggleCreatePo = () => {
+    setShowCreate((prev) => {
+      const next = !prev;
+      if (next && !expectedDelivery) {
+        setExpectedDelivery(new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10));
+      }
+      return next;
+    });
+  };
+
+  // Partial receipt state
+  const [receivingPo, setReceivingPo] = useState<PurchaseOrderRecord | null>(null);
+  const [receiveInputs, setReceiveInputs] = useState<Record<string, string>>({});
+
+  const role = workspace.currentUser.role;
+  const canManagePos = [
+    "Purchasing Staff",
+    "Owner / Demand Planner",
+    "Administrator",
+  ].includes(role);
+  const canReceive = [
+    "Purchasing Staff",
+    "Inventory Staff",
+    "Owner / Demand Planner",
+    "Administrator",
+  ].includes(role);
+  const canAcknowledgeDispatch = canManagePos || role === "Supplier";
+
+  const advisories = workspace.materialGaps.filter((g) => g.shortageQty > 0);
+
+  const handleCreatePo = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await createPurchaseOrderAction({
+        supplierId,
+        expectedDelivery,
+        notes,
+        items: [{ materialId, orderedQty: Number(orderedQty) }],
+      });
+      if (!res.ok) {
+        setFeedback(res.error ?? "Failed to create PO.");
+        return;
+      }
+      setShowCreate(false);
+      setNotes("");
+      setFeedback(`Purchase order ${res.data?.poNumber ?? ""} created.`);
+      router.refresh();
+    });
+  };
+
+  const handleAdvisoryPo = (gap: (typeof advisories)[number]) => {
+    if (!gap.supplierId) {
+      setFeedback(`Assign a supplier to ${gap.materialName} first.`);
+      return;
+    }
+    setFeedback(null);
+
+    startTransition(async () => {
+      const eta = new Date(
+        Date.now() + Math.max(1, gap.supplierLeadTimeDays ?? 2) * 86400000
+      )
+        .toISOString()
+        .slice(0, 10);
+      const res = await createPurchaseOrderAction({
+        supplierId: gap.supplierId!,
+        expectedDelivery: eta,
+        notes: `Advisory replenishment for forecast shortage (${gap.shortageQty} ${gap.unit})`,
+        items: [{ materialId: gap.materialId, orderedQty: gap.advisoryOrderQty }],
+      });
+      setFeedback(
+        res.ok
+          ? `Advisory PO ${res.data?.poNumber ?? ""} generated for ${gap.materialName}.`
+          : res.error ?? "Failed to generate advisory PO."
+      );
+      router.refresh();
+    });
+  };
+
+  const openReceiveModal = (po: PurchaseOrderRecord) => {
+    const defaults: Record<string, string> = {};
+    for (const item of po.items) {
+      const remaining = Math.max(0, Number((item.orderedQty - item.receivedQty).toFixed(3)));
+      defaults[item.materialId] = String(remaining);
+    }
+    setReceiveInputs(defaults);
+    setReceivingPo(po);
+  };
+
+  const handleSubmitReceive = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!receivingPo) return;
+    setFeedback(null);
+    const payloadItems = receivingPo.items.map((item) => ({
+      materialId: item.materialId,
+      receiveQty: Number(receiveInputs[item.materialId] ?? 0),
+    }));
+
+    startTransition(async () => {
+      const res = await receivePurchaseOrderAction({
+        poId: receivingPo.id,
+        items: payloadItems,
+      });
+      if (!res.ok) {
+        setFeedback(res.error ?? "Receiving failed.");
+        return;
+      }
+      setReceivingPo(null);
+      setFeedback(`Delivery recorded — PO status is now ${res.data?.status ?? "updated"}.`);
+      router.refresh();
+    });
+  };
+
   return (
     <div className="module-view-card">
       <div className="module-header-bar">
@@ -14,59 +151,222 @@ export const PurchaseOrdersView: React.FC = () => {
               <polyline points="14 2 14 8 20 8" />
               <line x1="16" y1="13" x2="8" y2="13" />
               <line x1="16" y1="17" x2="8" y2="17" />
-              <polyline points="10 9 9 9 8 9" />
             </svg>
-            Purchase Orders &amp; Inbound Replenishment
+            Purchase Orders &amp; Partial Receiving
           </h2>
           <span className="module-header-subtitle">
-            Replenishment orders dispatched to vendors based on calculated ingredient gap shortages
+            {role === "Supplier"
+              ? "Supplier-scoped replenishment queue & dispatch confirmations"
+              : "Advisory shortage replenishment, approvals & partial/full dock receiving"}
           </span>
         </div>
+
+        {canManagePos && (
+          <button
+            type="button"
+            className="mode-toggle-btn"
+            onClick={toggleCreatePo}
+          >
+            {showCreate ? "Cancel" : "+ Create PO"}
+          </button>
+        )}
       </div>
 
-      <div className="module-content-body">
+      <div className="module-content-body module-list-stack">
+        {feedback && <div className="inline-feedback-banner">{feedback}</div>}
+
+        {/* Advisory Replenishments from Forecast Gaps */}
+        {canManagePos && advisories.length > 0 && (
+          <div className="inline-crud-card">
+            <div className="param-label-row" style={{ marginBottom: "8px" }}>
+              <span className="param-title">Advisory Replenishments (max(0, Required &minus; Projected Available))</span>
+              <span className="status-pill status-critical">{advisories.length} Gaps</span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {advisories.map((gap) => (
+                <div key={gap.materialId} className="param-value-box">
+                  <div>
+                    <strong>{gap.materialName}</strong> &mdash; Short {gap.shortageQty} {gap.unit}
+                    <div style={{ fontSize: "11px", color: "var(--ink-muted)" }}>
+                      Suggested PO: {gap.advisoryOrderQty} {gap.unit} ({gap.supplierName ?? "No Vendor"}
+                      {gap.lateRisk ? " · Lead-time risk!" : ""})
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="mini-action-btn is-berry"
+                    disabled={isPending}
+                    onClick={() => handleAdvisoryPo(gap)}
+                  >
+                    Generate PO
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {showCreate && (
+          <form onSubmit={handleCreatePo} className="inline-crud-card">
+            <div className="inline-crud-grid">
+              <div className="auth-field">
+                <label htmlFor="po-sup">Supplier</label>
+                <select id="po-sup" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required>
+                  {workspace.suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>{s.vendorName} ({s.leadTimeDays}d)</option>
+                  ))}
+                </select>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="po-mat">Material</label>
+                <select id="po-mat" value={materialId} onChange={(e) => setMaterialId(e.target.value)} required>
+                  {workspace.materials.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="po-qty">Order Quantity</label>
+                <input id="po-qty" type="number" min={0.01} step="0.01" value={orderedQty} onChange={(e) => setOrderedQty(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="po-eta">Expected Delivery</label>
+                <input id="po-eta" type="date" value={expectedDelivery} onChange={(e) => setExpectedDelivery(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="po-note">Notes</label>
+                <input id="po-note" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Delivery dock notes" />
+              </div>
+            </div>
+            <div className="inline-crud-actions">
+              <button type="submit" className="modal-primary-btn" disabled={isPending}>Submit PO</button>
+            </div>
+          </form>
+        )}
+
+        {receivingPo && (
+          <form onSubmit={handleSubmitReceive} className="inline-crud-card">
+            <div className="param-label-row" style={{ marginBottom: "8px" }}>
+              <span className="param-title">Receive Delivery for {receivingPo.poNumber} (Supports Partial Receipts)</span>
+              <button type="button" className="mini-action-btn" onClick={() => setReceivingPo(null)}>Cancel</button>
+            </div>
+            <div className="inline-crud-grid">
+              {receivingPo.items.map((item) => {
+                const remaining = Math.max(0, Number((item.orderedQty - item.receivedQty).toFixed(3)));
+                return (
+                  <div key={item.id} className="auth-field">
+                    <label htmlFor={`rec-${item.materialId}`}>
+                      {item.materialName} (Remaining: {remaining} {item.materialUnit})
+                    </label>
+                    <input
+                      id={`rec-${item.materialId}`}
+                      type="number"
+                      min={0}
+                      max={remaining}
+                      step="0.001"
+                      value={receiveInputs[item.materialId] ?? "0"}
+                      onChange={(e) =>
+                        setReceiveInputs((prev) => ({
+                          ...prev,
+                          [item.materialId]: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="inline-crud-actions">
+              <button type="submit" className="modal-primary-btn" disabled={isPending}>
+                Confirm Receipt &amp; Increment Stock
+              </button>
+            </div>
+          </form>
+        )}
+
         <div className="forecast-table-card">
           <div className="table-wrapper">
-            <table className="forecast-table" aria-label="Purchase Orders and Inbound Shipments Table">
+            <table className="forecast-table" aria-label="Purchase Orders">
               <thead>
                 <tr>
                   <th>PO Number</th>
                   <th>Vendor</th>
-                  <th>Items Summary</th>
-                  <th>Order Date</th>
-                  <th>Expected Delivery</th>
-                  <th className="col-metric">Total Cost</th>
-                  <th>Authorized By</th>
+                  <th>Line Items (Received / Ordered)</th>
+                  <th>Expected ETA</th>
+                  <th className="col-metric">Cost</th>
                   <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {MOCK_PURCHASE_ORDERS.map((po) => {
-                  let statusClass = "status-instock";
-                  if (po.status === "Pending Approval") statusClass = "status-reorder";
-                  if (po.status === "In Transit") statusClass = "status-preferred";
-
+                {workspace.purchaseOrders.map((po) => {
+                  const statusClass =
+                    po.status === "Completed"
+                      ? "status-instock"
+                      : po.status === "Pending Approval"
+                      ? "status-reorder"
+                      : po.status === "Partially Received"
+                      ? "status-active"
+                      : "status-preferred";
                   return (
                     <tr key={po.id}>
-                      <td style={{ fontWeight: 800, fontFamily: "var(--font-mono)" }}>
-                        {po.poNumber}
-                      </td>
+                      <td className="tabular-figure" style={{ fontWeight: 700 }}>{po.poNumber}</td>
+                      <td><strong>{po.vendorName}</strong></td>
                       <td>
-                        <strong>{po.vendor}</strong>
+                        {po.items.map((i) => (
+                          <div key={i.id} style={{ fontSize: "12px" }}>
+                            {i.materialName}: <span className="tabular-figure">{i.receivedQty}/{i.orderedQty} {i.materialUnit}</span>
+                          </div>
+                        ))}
                       </td>
-                      <td>{po.itemsSummary}</td>
-                      <td>{po.orderDate}</td>
-                      <td style={{ fontWeight: 600, color: "var(--color-berry-deep)" }}>
-                        {po.expectedDelivery}
-                      </td>
-                      <td className="metric-cell-value">{po.totalCost}</td>
+                      <td>{po.expectedDelivery ?? "-"}</td>
+                      <td className="metric-cell-value tabular-figure">&#8369;{po.totalCost.toLocaleString()}</td>
+                      <td><span className={`status-pill ${statusClass}`}>{po.status}</span></td>
                       <td>
-                        <span style={{ fontSize: "11.5px", color: "var(--text-slate-600)" }}>
-                          {po.authorizedBy}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`status-pill ${statusClass}`}>{po.status}</span>
+                        <div className="row-actions-wrap">
+                          {canManagePos && po.status === "Pending Approval" && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              className="mini-action-btn is-berry"
+                              onClick={() =>
+                                startTransition(async () => {
+                                  const res = await approvePurchaseOrderAction(po.id);
+                                  setFeedback(res.ok ? `${po.poNumber} approved.` : res.error ?? "Failed");
+                                  router.refresh();
+                                })
+                              }
+                            >
+                              Approve
+                            </button>
+                          )}
+                          {canAcknowledgeDispatch && po.status === "Approved" && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              className="mini-action-btn"
+                              onClick={() =>
+                                startTransition(async () => {
+                                  const res = await supplierAcknowledgePoAction({ poId: po.id });
+                                  setFeedback(res.ok ? `${po.poNumber} marked Dispatched.` : res.error ?? "Failed");
+                                  router.refresh();
+                                })
+                              }
+                            >
+                              Mark Dispatched
+                            </button>
+                          )}
+                          {canReceive && ["Approved", "Dispatched", "Partially Received"].includes(po.status) && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              className="mini-action-btn is-berry"
+                              onClick={() => openReceiveModal(po)}
+                            >
+                              Receive
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -79,4 +379,3 @@ export const PurchaseOrdersView: React.FC = () => {
     </div>
   );
 };
-

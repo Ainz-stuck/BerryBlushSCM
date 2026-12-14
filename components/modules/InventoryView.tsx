@@ -1,15 +1,107 @@
 "use client";
 
-import React, { useState } from "react";
-import { MOCK_INVENTORY_ITEMS } from "@/data/mockData";
+import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { DashboardWorkspaceData } from "@/types";
+import {
+  adjustMaterialStockAction,
+  deleteMaterialAction,
+  upsertMaterialAction,
+} from "@/app/actions/scm";
 
-export const InventoryView: React.FC = () => {
+interface InventoryViewProps {
+  workspace: DashboardWorkspaceData;
+}
+
+export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const [filterCategory, setFilterCategory] = useState<string>("All");
+  const [panelMode, setPanelMode] = useState<"none" | "material" | "adjust">("none");
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Material Form State
+  const [sku, setSku] = useState("");
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("Ingredients");
+  const [unit, setUnit] = useState("kg");
+  const [onHandQty, setOnHandQty] = useState("10");
+  const [reorderPoint, setReorderPoint] = useState("5");
+  const [maxCapacity, setMaxCapacity] = useState("50");
+  const [unitCost, setUnitCost] = useState("180");
+
+  // Adjustment Form State
+  const [adjMatId, setAdjMatId] = useState(workspace.materials[0]?.id ?? "");
+  const [adjType, setAdjType] = useState<"ADJUSTMENT" | "SPOILAGE">("ADJUSTMENT");
+  const [adjDelta, setAdjDelta] = useState("5");
+  const [adjNote, setAdjNote] = useState("");
+
+  const canEdit = [
+    "Inventory Staff",
+    "Owner / Demand Planner",
+    "Administrator",
+  ].includes(workspace.currentUser.role);
 
   const filteredItems =
     filterCategory === "All"
-      ? MOCK_INVENTORY_ITEMS
-      : MOCK_INVENTORY_ITEMS.filter((i) => i.category === filterCategory);
+      ? workspace.materials
+      : workspace.materials.filter((i) => i.category === filterCategory);
+
+  const handleSaveMaterial = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await upsertMaterialAction({
+        sku,
+        name,
+        category,
+        unit,
+        onHandQty: Number(onHandQty),
+        reorderPoint: Number(reorderPoint),
+        maxCapacity: Number(maxCapacity),
+        unitCost: Number(unitCost),
+      });
+      if (!res.ok) {
+        setFeedback(res.error ?? "Failed to save material.");
+        return;
+      }
+      setPanelMode("none");
+      setSku("");
+      setName("");
+      setFeedback("Material saved to PostgreSQL.");
+      router.refresh();
+    });
+  };
+
+  const handleAdjust = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await adjustMaterialStockAction({
+        materialId: adjMatId,
+        qtyDelta: Number(adjDelta),
+        movementType: adjType,
+        note: adjNote,
+      });
+      if (!res.ok) {
+        setFeedback(res.error ?? "Adjustment failed.");
+        return;
+      }
+      setPanelMode("none");
+      setAdjNote("");
+      setFeedback("Atomic stock movement recorded.");
+      router.refresh();
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteMaterialAction(id);
+      setFeedback(res.ok ? "Material deleted." : res.error ?? "Delete blocked.");
+      router.refresh();
+    });
+  };
 
   return (
     <div className="module-view-card">
@@ -22,14 +114,14 @@ export const InventoryView: React.FC = () => {
               <path d="m3.3 7 8.7 5 8.7-5" />
               <path d="M12 22V12" />
             </svg>
-            Inventory &amp; Stock Levels
+            Inventory &amp; Stock Ledger
           </h2>
           <span className="module-header-subtitle">
-            Real-time tracking of dessert cups, raw ingredients, and transparent packaging with shelf-life alerts
+            On-hand, confirmed order reservations, available counts &amp; immutable stock movement audit logs
           </span>
         </div>
 
-        <div className="module-header-actions">
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
           <select
             id="inventory-category-filter"
             name="inventoryCategoryFilter"
@@ -44,84 +136,213 @@ export const InventoryView: React.FC = () => {
             <option value="Packaging">Packaging</option>
             <option value="Finished Goods">Finished Goods</option>
           </select>
+
+          {canEdit && (
+            <>
+              <button
+                type="button"
+                className="btn-cancel"
+                onClick={() =>
+                  setPanelMode((m) => (m === "adjust" ? "none" : "adjust"))
+                }
+              >
+                {panelMode === "adjust" ? "Close Log Form" : "Log Adjustment / Spoilage"}
+              </button>
+              <button
+                type="button"
+                className="mode-toggle-btn"
+                onClick={() =>
+                  setPanelMode((m) => (m === "material" ? "none" : "material"))
+                }
+              >
+                {panelMode === "material" ? "Cancel" : "+ New Material"}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      <div className="module-content-body">
+      <div className="module-content-body module-list-stack">
+        {feedback && <div className="inline-feedback-banner">{feedback}</div>}
+
+        {panelMode === "material" && (
+          <form onSubmit={handleSaveMaterial} className="inline-crud-card">
+            <div className="inline-crud-grid">
+              <div className="auth-field">
+                <label htmlFor="mat-sku">SKU</label>
+                <input id="mat-sku" value={sku} onChange={(e) => setSku(e.target.value)} required placeholder="RM-SYRUP-08" />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-name">Material Name</label>
+                <input id="mat-name" value={name} onChange={(e) => setName(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-cat">Category</label>
+                <select id="mat-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
+                  <option value="Ingredients">Ingredients</option>
+                  <option value="Packaging">Packaging</option>
+                  <option value="Finished Goods">Finished Goods</option>
+                </select>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-unit">Unit</label>
+                <input id="mat-unit" value={unit} onChange={(e) => setUnit(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-onhand">Initial Stock</label>
+                <input id="mat-onhand" type="number" min={0} step="0.01" value={onHandQty} onChange={(e) => setOnHandQty(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-reorder">Reorder Pt</label>
+                <input id="mat-reorder" type="number" min={0} step="0.01" value={reorderPoint} onChange={(e) => setReorderPoint(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-max">Max Capacity</label>
+                <input id="mat-max" type="number" min={0.1} step="0.01" value={maxCapacity} onChange={(e) => setMaxCapacity(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-cost">Unit Cost (&#8369;)</label>
+                <input id="mat-cost" type="number" min={0} step="0.01" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} required />
+              </div>
+            </div>
+            <div className="inline-crud-actions">
+              <button type="submit" className="modal-primary-btn" disabled={isPending}>
+                {isPending ? "Saving..." : "Save Material"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {panelMode === "adjust" && (
+          <form onSubmit={handleAdjust} className="inline-crud-card">
+            <div className="inline-crud-grid">
+              <div className="auth-field">
+                <label htmlFor="adj-mat">Material</label>
+                <select id="adj-mat" value={adjMatId} onChange={(e) => setAdjMatId(e.target.value)} required>
+                  {workspace.materials.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} (Avail: {m.availableQty} {m.unit})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="adj-type">Movement Type</label>
+                <select id="adj-type" value={adjType} onChange={(e) => setAdjType(e.target.value as "ADJUSTMENT" | "SPOILAGE")}>
+                  <option value="ADJUSTMENT">Manual Stock Adjustment (+ / -)</option>
+                  <option value="SPOILAGE">Expired / Spoilage Deduction</option>
+                </select>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="adj-qty">Quantity Delta</label>
+                <input id="adj-qty" type="number" step="0.001" value={adjDelta} onChange={(e) => setAdjDelta(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="adj-note">Reason / Audit Note</label>
+                <input id="adj-note" value={adjNote} onChange={(e) => setAdjNote(e.target.value)} required placeholder="Physical count variance or 72h expiry" />
+              </div>
+            </div>
+            <div className="inline-crud-actions">
+              <button type="submit" className="modal-primary-btn" disabled={isPending}>
+                {isPending ? "Recording..." : "Record Movement"}
+              </button>
+            </div>
+          </form>
+        )}
+
         <div className="forecast-table-card">
           <div className="table-wrapper">
-            <table className="forecast-table" aria-label="Inventory Stock Levels and Perishability Table">
+            <table className="forecast-table" aria-label="Inventory Stock Levels">
               <thead>
                 <tr>
-                  <th>SKU &amp; Batch</th>
-                  <th>Item Name</th>
+                  <th>SKU</th>
+                  <th>Material</th>
                   <th>Category</th>
-                  <th style={{ minWidth: "160px" }}>Stock Level &amp; Capacity</th>
-                  <th>Reorder Point</th>
-                  <th>Shelf Life &amp; Storage</th>
+                  <th className="col-metric">On-Hand</th>
+                  <th className="col-metric">Reserved</th>
+                  <th className="col-metric">Available</th>
                   <th>Status</th>
+                  {canEdit && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {filteredItems.map((item) => {
-                  const percent = Math.min(100, Math.round((item.currentStock / item.maxCapacity) * 100));
-                  const isCrit = item.status === "Critical";
-                  const isWarn = item.status === "Reorder Soon";
-
+                  const statusClass =
+                    item.status === "Critical"
+                      ? "status-critical"
+                      : item.status === "Reorder Soon"
+                      ? "status-reorder"
+                      : "status-instock";
                   return (
                     <tr key={item.id}>
-                      <td>
-                        <div style={{ fontWeight: 700, fontFamily: "var(--font-mono)", fontSize: "12px" }}>
-                          {item.sku}
-                        </div>
-                        <div style={{ fontSize: "10.5px", color: "var(--text-slate-400)" }}>
-                          {item.batchNumber}
-                        </div>
-                      </td>
+                      <td className="tabular-figure" style={{ fontWeight: 700 }}>{item.sku}</td>
                       <td>
                         <strong>{item.name}</strong>
-                      </td>
-                      <td>
-                        <span className="status-pill status-active">{item.category}</span>
-                      </td>
-                      <td>
-                        <div className="stock-meter-wrap">
-                          <div className="stock-meter-track">
-                            <div
-                              className={`stock-meter-fill ${
-                                isCrit ? "fill-red" : isWarn ? "fill-amber" : "fill-green"
-                              }`}
-                              style={{ width: `${percent}%` }}
-                            />
-                          </div>
-                          <div className="stock-meter-labels">
-                            <strong style={{ color: "var(--text-slate-900)" }}>
-                              {item.currentStock} {item.unit}
-                            </strong>
-                            <span>Max: {item.maxCapacity} {item.unit}</span>
-                          </div>
+                        <div style={{ fontSize: "11px", color: "var(--ink-muted)" }}>
+                          Reorder at {item.reorderPoint} {item.unit}
+                          {item.shelfLifeDays ? ` · ${item.shelfLifeDays}d shelf life` : ""}
                         </div>
                       </td>
-                      <td style={{ fontWeight: 600 }}>
-                        {item.reorderPoint} {item.unit}
+                      <td><span className="editorial-tag-pill">{item.category}</span></td>
+                      <td className="metric-cell-value tabular-figure">{item.onHandQty} {item.unit}</td>
+                      <td className="metric-cell-value tabular-figure">{item.reservedQty} {item.unit}</td>
+                      <td className="metric-cell-value tabular-figure" style={{ fontWeight: 700 }}>
+                        {item.availableQty} {item.unit}
                       </td>
-                      <td>
-                        <span style={{ fontSize: "12px", color: isCrit || isWarn ? "var(--color-berry-deep)" : "var(--text-slate-600)" }}>
-                          {item.shelfLife}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={`status-pill ${
-                            isCrit ? "status-critical" : isWarn ? "status-reorder" : "status-instock"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
+                      <td><span className={`status-pill ${statusClass}`}>{item.status}</span></td>
+                      {canEdit && (
+                        <td>
+                          <button
+                            type="button"
+                            className="mini-action-btn"
+                            disabled={isPending}
+                            onClick={() => handleDelete(item.id)}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Recent Immutable Stock Movements */}
+        <div className="forecast-table-card">
+          <div className="panel-header-bar">
+            <div className="panel-header-titles">
+              <h3 className="panel-title" style={{ fontSize: "18px" }}>Recent Stock Movements Audit Log</h3>
+              <span className="panel-subtitle">Append-only ledger updated inside atomic database transactions</span>
+            </div>
+          </div>
+          <div className="table-wrapper">
+            <table className="forecast-table" aria-label="Stock Movements Ledger">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Material</th>
+                  <th>Type</th>
+                  <th className="col-metric">Delta</th>
+                  <th className="col-metric">On-Hand After</th>
+                  <th>Audit Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {workspace.stockMovements.slice(0, 12).map((sm) => (
+                  <tr key={sm.id}>
+                    <td style={{ fontSize: "11.5px" }}>{new Date(sm.createdAt).toLocaleString()}</td>
+                    <td><strong>{sm.materialName}</strong></td>
+                    <td><span className="editorial-tag-pill">{sm.movementType}</span></td>
+                    <td className="metric-cell-value tabular-figure">
+                      {sm.qtyDelta > 0 ? `+${sm.qtyDelta}` : sm.qtyDelta} {sm.materialUnit}
+                    </td>
+                    <td className="metric-cell-value tabular-figure">{sm.onHandAfter} {sm.materialUnit}</td>
+                    <td style={{ fontSize: "12px", color: "var(--ink-secondary)" }}>{sm.note ?? "-"}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -130,4 +351,3 @@ export const InventoryView: React.FC = () => {
     </div>
   );
 };
-

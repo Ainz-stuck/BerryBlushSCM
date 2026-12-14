@@ -2242,3 +2242,206 @@ button {
     text-align: center;
   }
 }
+
+
+/* ==========================================================================
+   Auth Screen, Inline CRUD Forms & Operational Feedback Banners
+   ========================================================================== */
+
+.login-shell {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.login-bezel-shell {
+  max-width: 440px;
+  width: 100%;
+  box-shadow: var(--shadow-modal);
+}
+
+.login-bezel-core {
+  padding: 28px 28px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.login-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-subtitle {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.auth-field label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+}
+
+.auth-field input,
+.auth-field select {
+  width: 100%;
+  padding: 9px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-paper-subtle);
+  color: var(--ink-primary);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s var(--ease-fluid), background-color 0.2s var(--ease-fluid);
+}
+
+.auth-field input:focus,
+.auth-field select:focus {
+  border-color: var(--color-berry);
+  background-color: var(--bg-paper);
+}
+
+.auth-submit-btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.auth-alert {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.auth-alert-error {
+  background-color: var(--semantic-rose-bg);
+  border: 1px solid var(--semantic-rose-border);
+  color: var(--semantic-rose);
+}
+
+.auth-alert-ok {
+  background-color: var(--semantic-emerald-bg);
+  border: 1px solid var(--semantic-emerald-border);
+  color: var(--semantic-emerald);
+}
+
+.login-footnote {
+  font-size: 11px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.auth-user-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  padding-right: 4px;
+}
+
+.signout-pill-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-paper-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  transition: border-color 0.2s var(--ease-fluid), color 0.2s var(--ease-fluid);
+}
+
+.signout-pill-btn:hover {
+  border-color: var(--color-berry-border);
+  color: var(--color-berry);
+}
+
+.inline-crud-card {
+  background-color: var(--bg-paper-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+}
+
+.inline-crud-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.inline-crud-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.inline-feedback-banner {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-berry-tint);
+  border: 1px solid var(--color-berry-border);
+  color: var(--color-berry-deep);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.row-actions-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mini-action-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  white-space: nowrap;
+  transition: background-color 0.2s var(--ease-fluid), border-color 0.2s var(--ease-fluid);
+}
+
+.mini-action-btn:hover:not(:disabled) {
+  border-color: var(--color-berry);
+  color: var(--color-berry);
+}
+
+.mini-action-btn.is-berry {
+  background-color: var(--color-berry);
+  border-color: var(--color-berry);
+  color: #FFFFFF;
+}
+
+.mini-action-btn.is-berry:hover:not(:disabled) {
+  background-color: var(--color-berry-deep);
+  color: #FFFFFF;
+}
+
+.mini-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .auth-user-name {
+    display: none;
+  }
+}

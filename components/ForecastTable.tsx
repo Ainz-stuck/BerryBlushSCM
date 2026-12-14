@@ -1,88 +1,21 @@
 "use client";
 
 import React from "react";
-import { ProductForecastRow } from "@/types";
-import { SAMPLE_FORECAST_ROWS } from "@/data/mockData";
-
-export const WIREFRAME_FORECAST_ROWS: (ProductForecastRow & { categoryTag: string })[] = [
-  {
-    id: "prod-1",
-    productName: "Classic Strawberry Graham Cup",
-    variant: "12oz Transparent Cup",
-    cupSize: "12oz",
-    last7DaysSales: "--",
-    next7DaysForecast: "--",
-    statusNote: "Top Seller • High Spoilage Sensitivity",
-    recipeSpecs: "Crushed Graham Cracker (40g), Creamy Blend (90g), Strawberry Compote (30g)",
-    categoryTag: "Layered Graham & Cream",
-  },
-  {
-    id: "prod-2",
-    productName: "Double Cream Blush Deluxe",
-    variant: "16oz Transparent Cup",
-    cupSize: "16oz",
-    last7DaysSales: "--",
-    next7DaysForecast: "--",
-    statusNote: "Premium Cup • Heavy Cream Demand",
-    recipeSpecs: "Crushed Graham Cracker (55g), Creamy Blend (130g), Strawberry Slices (45g)",
-    categoryTag: "Creamy Filling Variant",
-  },
-  {
-    id: "prod-3",
-    productName: "Graham Crunch Mini Cup",
-    variant: "8oz Transparent Cup",
-    cupSize: "8oz",
-    last7DaysSales: "--",
-    next7DaysForecast: "--",
-    statusNote: "School Events & Snack Favorite",
-    recipeSpecs: "Crushed Graham Cracker (30g), Creamy Blend (60g), Strawberry Sauce (20g)",
-    categoryTag: "Layered Graham Snack",
-  },
-  {
-    id: "prod-4",
-    productName: "Berry Blush Celebration Pack",
-    variant: "6-Cup Bundle Multi-pack",
-    cupSize: "Bundle (6x 12oz)",
-    last7DaysSales: "--",
-    next7DaysForecast: "--",
-    statusNote: "Weekend Social Media Pre-orders",
-    recipeSpecs: "6x Standard 12oz Dessert Cups + Carrier Packaging & Spoon Sets",
-    categoryTag: "Strawberry Bundle Variant",
-  },
-];
+import type { DemandForecastRow } from "@/types";
 
 interface ForecastTableProps {
+  forecasts: DemandForecastRow[];
   isSampleDataMode: boolean;
 }
 
 export const ForecastTable: React.FC<ForecastTableProps> = ({
+  forecasts,
   isSampleDataMode,
 }) => {
-  const sampleRowsWithTags = SAMPLE_FORECAST_ROWS.map((r, i) => ({
-    ...r,
-    categoryTag:
-      i === 0
-        ? "12oz Classic"
-        : i === 1
-        ? "16oz Deluxe"
-        : i === 2
-        ? "8oz Mini"
-        : "6-Cup Bundle",
-  }));
-
-  const wireframeWithTags = WIREFRAME_FORECAST_ROWS.map((r, i) => ({
-    ...r,
-    categoryTag:
-      i === 0
-        ? "12oz Classic"
-        : i === 1
-        ? "16oz Deluxe"
-        : i === 2
-        ? "8oz Mini"
-        : "6-Cup Bundle",
-  }));
-
-  const rows = isSampleDataMode ? sampleRowsWithTags : wireframeWithTags;
+  const totalNext7d = forecasts.reduce(
+    (sum, r) => sum + (r.adjusted7dUnits || r.next7dPredictedUnits),
+    0
+  );
 
   return (
     <section className="bezel-shell" aria-label="Product Demand Forecast Table">
@@ -95,7 +28,7 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({
             </span>
           </div>
           <span className="editorial-tag-pill">
-            {isSampleDataMode ? "520+ Cup Horizon" : "Schema View"}
+            {isSampleDataMode ? `${totalNext7d} Units Horizon` : "Schema View"}
           </span>
         </div>
 
@@ -103,33 +36,39 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({
           <table className="forecast-table" aria-label="Product Demand Forecast Table">
             <thead>
               <tr>
-                <th scope="col" style={{ width: "60%" }}>Product</th>
-                <th scope="col" className="col-metric" style={{ width: "20%" }}>Last 7 Days</th>
-                <th scope="col" className="col-metric" style={{ width: "20%" }}>Next 7 Days</th>
+                <th scope="col" style={{ width: "58%" }}>Product</th>
+                <th scope="col" className="col-metric" style={{ width: "21%" }}>Last 7 Days</th>
+                <th scope="col" className="col-metric" style={{ width: "21%" }}>Next 7 Days</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="forecast-table-row">
-                  <td>
-                    <div className="product-cell">
-                      <div className="product-name-row">
-                        <strong className="product-title-text">{row.productName}</strong>
-                        <span className="editorial-tag-pill">{row.categoryTag}</span>
+              {forecasts.map((row) => {
+                const nextUnits = row.adjusted7dUnits || row.next7dPredictedUnits;
+                const hasPromo = row.promoId !== null && row.adjusted7dUnits !== row.next7dPredictedUnits;
+                return (
+                  <tr key={row.productId} className="forecast-table-row">
+                    <td>
+                      <div className="product-cell">
+                        <div className="product-name-row">
+                          <strong className="product-title-text">{row.productName}</strong>
+                          <span className="editorial-tag-pill">{row.categoryTag}</span>
+                        </div>
+                        <div className="product-specs-sub">{row.recipeSummary}</div>
                       </div>
-                      <div className="product-specs-sub">
-                        {row.recipeSpecs}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="metric-cell-value tabular-figure">{row.last7DaysSales}</td>
-                  <td
-                    className={`metric-cell-value tabular-figure ${isSampleDataMode ? "is-forecast-highlight" : ""}`}
-                  >
-                    {row.next7DaysForecast}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="metric-cell-value tabular-figure">
+                      {isSampleDataMode ? `${row.last7dUnits} units` : "--"}
+                    </td>
+                    <td
+                      className={`metric-cell-value tabular-figure ${isSampleDataMode ? "is-forecast-highlight" : ""}`}
+                    >
+                      {isSampleDataMode
+                        ? `${nextUnits} units${hasPromo ? "*" : ""}`
+                        : "--"}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -146,7 +85,9 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({
             </span>
           </div>
           <span className="footnote-data-status">
-            {isSampleDataMode ? "Rolling Baseline Verified" : "Awaiting Social Order Logs"}
+            {isSampleDataMode
+              ? "Live PostgreSQL Query (* promo override active)"
+              : "Wireframe Schema Preview"}
           </span>
         </div>
       </div>

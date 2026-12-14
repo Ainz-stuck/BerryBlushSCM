@@ -1,14 +1,71 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { NavItem } from "@/types";
+import { NavItem, StaffRoleType } from "@/types";
 
 interface SidebarProps {
   activeViewId: string;
+  userRole: StaffRoleType;
   onSelectView: (viewId: string) => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
 }
+
+const ROLE_ALLOWED_VIEWS: Record<StaffRoleType, string[]> = {
+  "Owner / Demand Planner": [
+    "overview",
+    "forecast",
+    "promotions",
+    "reports",
+    "orders",
+    "sales",
+    "inventory",
+    "recipes",
+    "suppliers",
+    "purchaseOrders",
+    "users",
+  ],
+  Administrator: [
+    "overview",
+    "forecast",
+    "promotions",
+    "reports",
+    "orders",
+    "sales",
+    "inventory",
+    "recipes",
+    "suppliers",
+    "purchaseOrders",
+    "users",
+  ],
+  "Inventory Staff": [
+    "overview",
+    "forecast",
+    "inventory",
+    "recipes",
+    "orders",
+    "purchaseOrders",
+    "reports",
+  ],
+  "Purchasing Staff": [
+    "overview",
+    "forecast",
+    "suppliers",
+    "purchaseOrders",
+    "inventory",
+    "reports",
+  ],
+  "Order Staff": [
+    "overview",
+    "forecast",
+    "orders",
+    "sales",
+    "inventory",
+    "recipes",
+  ],
+  Supplier: ["purchaseOrders", "suppliers"],
+  Customer: ["orders", "recipes"],
+};
 
 interface WorkflowGroup {
   category: NavItem["category"];
@@ -120,10 +177,12 @@ export const NAV_ITEMS: NavItem[] = WORKFLOW_GROUPS.flatMap((group) => group.ite
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeViewId,
+  userRole,
   onSelectView,
   isOpenMobile,
   onCloseMobile,
 }) => {
+  const allowedViews = ROLE_ALLOWED_VIEWS[userRole] ?? ["orders"];
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpenMobile) onCloseMobile();
@@ -251,35 +310,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside className={`sidebar-container ${isOpenMobile ? "open" : ""}`} aria-label="Main Sidebar Navigation">
         <div className="sidebar-scrollable-body">
-          {WORKFLOW_GROUPS.map((group) => (
-            <div key={group.category} className="sidebar-workflow-section">
-              <div className="sidebar-workflow-heading">
-                <span className="sidebar-section-title">{group.category}</span>
+          {WORKFLOW_GROUPS.map((group) => {
+            const visibleItems = group.items.filter((i) =>
+              allowedViews.includes(i.id)
+            );
+            if (visibleItems.length === 0) return null;
+            return (
+              <div key={group.category} className="sidebar-workflow-section">
+                <div className="sidebar-workflow-heading">
+                  <span className="sidebar-section-title">{group.category}</span>
+                </div>
+                <ul className="sidebar-nav-list">
+                  {visibleItems.map((item) => {
+                    const isActive = item.id === activeViewId;
+                    return (
+                      <li key={item.id} className="sidebar-nav-item">
+                        <button
+                          type="button"
+                          className={`sidebar-nav-btn ${isActive ? "active" : ""}`}
+                          onClick={() => {
+                            onSelectView(item.id);
+                            if (isOpenMobile) onCloseMobile();
+                          }}
+                          title={item.description}
+                        >
+                          <span className="sidebar-nav-icon">{renderIcon(item.icon)}</span>
+                          <span className="sidebar-nav-label">{item.label}</span>
+                          {item.badge && <span className="sidebar-nav-badge">{item.badge}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <ul className="sidebar-nav-list">
-                {group.items.map((item) => {
-                  const isActive = item.id === activeViewId;
-                  return (
-                    <li key={item.id} className="sidebar-nav-item">
-                      <button
-                        type="button"
-                        className={`sidebar-nav-btn ${isActive ? "active" : ""}`}
-                        onClick={() => {
-                          onSelectView(item.id);
-                          if (isOpenMobile) onCloseMobile();
-                        }}
-                        title={item.description}
-                      >
-                        <span className="sidebar-nav-icon">{renderIcon(item.icon)}</span>
-                        <span className="sidebar-nav-label">{item.label}</span>
-                        {item.badge && <span className="sidebar-nav-badge">{item.badge}</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="sidebar-footer">
