@@ -91,34 +91,64 @@ const ACCOUNTS = [
   },
 ];
 
-for (const acc of ACCOUNTS) {
-  const { data: existing } = await supabase
-    .from("users")
-    .select("id")
-    .eq("email", acc.email)
-    .maybeSingle();
+const { data: roleRows, error: rolesErr } = await supabase
+  .from("roles")
+  .select("id, name");
 
-  if (existing) {
-    console.log(`Already exists: ${acc.email} (${acc.invited_role})`);
+if (rolesErr || !roleRows?.length) {
+  console.error("Failed to load public.roles (run migrations + seed.sql first):", rolesErr?.message);
+  process.exit(1);
+}
+
+const roleIdByName = new Map(roleRows.map((r) => [r.name, r.id]));
+const { data: authList } = await supabase.auth.admin.listUsers({ page: 1, perPage: 200 });
+const authIdByEmail = new Map((authList?.users ?? []).map((u) => [u.email?.toLowerCase(), u.id]));
+
+for (const acc of ACCOUNTS) {
+  const roleId = roleIdByName.get(acc.invited_role);
+  if (!roleId) {
+    console.error(`Role missing in public.roles: ${acc.invited_role}`);
     continue;
   }
 
-  const { error } = await supabase.auth.admin.createUser({
-    email: acc.email,
-    password,
-    email_confirm: true,
-    user_metadata: { full_name: acc.full_name },
-    app_metadata: {
-      invited_role: acc.invited_role,
-      username: acc.username,
-      department: acc.department,
-      ...(acc.supplier_id ? { supplier_id: acc.supplier_id } : {}),
-    },
-  });
+  let userId = authIdByEmail.get(acc.email.toLowerCase());
+  if (!userId) {
+    const { data, error } = await supabase.auth.admin.createUser({
+      email: acc.email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: acc.full_name },
+      app_metadata: {
+        invited_role: acc.invited_role,
+        username: acc.username,
+        department: acc.department,
+        ...(acc.supplier_id ? { supplier_id: acc.supplier_id } : {}),
+      },
+    });
+    if (error || !data.user) {
+      console.error(`Failed auth user ${acc.email}:`, error?.message);
+      continue;
+    }
+    userId = data.user.id;
+  }
 
-  if (error) {
-    console.error(`Failed ${acc.email}:`, error.message);
+  const { error: profileErr } = await supabase.from("users").upsert(
+    {
+      id: userId,
+      full_name: acc.full_name,
+      username: acc.username,
+      email: acc.email,
+      role_id: roleId,
+      supplier_id: acc.supplier_id ?? null,
+      department: acc.department,
+      status: "Active",
+    },
+    { onConflict: "id" }
+  );
+
+  if (profileErr) {
+    console.error(`Failed profile ${acc.email}:`, profileErr.message);
   } else {
-    console.log(`Created ${acc.email} -> ${acc.invited_role}`);
+    console.log(`Synced ${acc.email} -> ${acc.invited_role}`);
   }
 }

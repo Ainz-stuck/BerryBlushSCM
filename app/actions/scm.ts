@@ -78,60 +78,18 @@ export async function createOrderAction(input: {
     }));
 
     const supabase = await createClient();
-    const productIds = validatedItems.map((i) => i.productId);
-    const { data: products, error: prodErr } = await supabase
-      .from("products")
-      .select("id, unit_price, is_active")
-      .in("id", productIds);
-
-    if (prodErr) throw new Error(prodErr.message);
-
-    const priceMap = new Map<string, number>();
-    for (const p of products ?? []) {
-      if (p.is_active) priceMap.set(p.id, Number(p.unit_price));
-    }
-
-    let totalAmount = 0;
-    const itemRows = validatedItems.map((i) => {
-      const unitPrice = priceMap.get(i.productId);
-      if (unitPrice === undefined) {
-        throw new Error("Selected product is unavailable.");
-      }
-      totalAmount += unitPrice * i.quantity;
-      return {
+    const { data, error } = await supabase.rpc("create_order", {
+      p_customer_name: customerName,
+      p_channel: channel,
+      p_scheduled_pickup: scheduledPickup,
+      p_items: validatedItems.map((i) => ({
         product_id: i.productId,
         quantity: i.quantity,
-        unit_price: unitPrice,
-      };
+      })),
     });
 
-    const orderCode = `ORD-BB-${Math.floor(1000 + Math.random() * 9000)}`;
-    const { data: order, error: orderErr } = await supabase
-      .from("orders")
-      .insert({
-        order_code: orderCode,
-        customer_user_id: user.role === "Customer" ? user.id : null,
-        customer_name: customerName,
-        channel,
-        scheduled_pickup: scheduledPickup,
-        status: "New",
-        total_amount: Number(totalAmount.toFixed(2)),
-        created_by: user.id,
-      })
-      .select("id")
-      .single();
-
-    if (orderErr || !order) {
-      throw new Error(orderErr?.message ?? "Failed to create order.");
-    }
-
-    const { error: itemsErr } = await supabase
-      .from("order_items")
-      .insert(itemRows.map((row) => ({ ...row, order_id: order.id })));
-
-    if (itemsErr) throw new Error(itemsErr.message);
-
-    return { orderCode };
+    if (error) throw new Error(error.message);
+    return { orderCode: String(data?.order_code ?? "") };
   });
 }
 
@@ -187,8 +145,12 @@ export async function transitionOrderAction(
     });
     if (error) throw new Error(error.message);
 
-    if (["Ready for Pickup", "Fulfilled", "Cancelled"].includes(validStatus)) {
-      await supabase.rpc("recompute_demand_forecasts", { p_promo_id: null });
+    if (["Fulfilled", "Cancelled"].includes(validStatus)) {
+      const { error: fcErr } = await supabase.rpc("recompute_demand_forecasts", {
+        p_promo_id: null,
+        p_clear_promo: false,
+      });
+      if (fcErr) throw new Error(fcErr.message);
     }
 
     return data;
@@ -283,7 +245,7 @@ export async function deleteMaterialAction(id: string): Promise<ActionResponse> 
     if (error) {
       throw new Error(
         error.message.includes("foreign key")
-          ? "Cannot delete material referenced by active recipes or purchase orders."
+          ? "Cannot delete material referenced by active recipes, purchase orders, or stock history."
           : error.message
       );
     }
@@ -447,7 +409,7 @@ export async function createPurchaseOrderAction(input: {
   items: { materialId: string; orderedQty: number }[];
 }): Promise<ActionResponse<{ poNumber: string }>> {
   return runAction(async () => {
-    const user = await requireRole([
+    await requireRole([
       "Purchasing Staff",
       "Owner / Demand Planner",
       "Administrator",
@@ -465,76 +427,35 @@ export async function createPurchaseOrderAction(input: {
     }));
 
     const supabase = await createClient();
-    const { data: mats, error: matErr } = await supabase
-      .from("materials")
-      .select("id, unit_cost")
-      .in(
-        "id",
-        cleanItems.map((i) => i.materialId)
-      );
-    if (matErr) throw new Error(matErr.message);
-
-    const costMap = new Map<string, number>();
-    for (const m of mats ?? []) costMap.set(m.id, Number(m.unit_cost));
-
-    let totalCost = 0;
-    const poItems = cleanItems.map((item) => {
-      const unitCost = costMap.get(item.materialId);
-      if (unitCost === undefined) throw new Error("Material not found.");
-      totalCost += unitCost * item.orderedQty;
-      return {
+    const { data, error } = await supabase.rpc("create_purchase_order", {
+      p_supplier_id: supplierId,
+      p_expected_delivery: expectedDelivery,
+      p_notes: input.notes?.trim() || null,
+      p_items: cleanItems.map((item) => ({
         material_id: item.materialId,
         ordered_qty: item.orderedQty,
-        unit_cost: unitCost,
-      };
+      })),
     });
 
-    const poNumber = `PO-2026-${Math.floor(100 + Math.random() * 899)}`;
-    const initialStatus =
-      user.role === "Owner / Demand Planner" || user.role === "Administrator"
-        ? "Approved"
-        : "Pending Approval";
-
-    const { data: po, error: poErr } = await supabase
-      .from("purchase_orders")
-      .insert({
-        po_number: poNumber,
-        supplier_id: supplierId,
-        status: initialStatus,
-        expected_delivery: expectedDelivery,
-        total_cost: Number(totalCost.toFixed(2)),
-        authorized_by: initialStatus === "Approved" ? user.id : null,
-        notes: input.notes?.trim() || null,
-      })
-      .select("id")
-      .single();
-
-    if (poErr || !po) throw new Error(poErr?.message ?? "Failed to create PO.");
-
-    const { error: lineErr } = await supabase
-      .from("purchase_order_items")
-      .insert(poItems.map((line) => ({ ...line, po_id: po.id })));
-
-    if (lineErr) throw new Error(lineErr.message);
-
-    return { poNumber };
+    if (error) throw new Error(error.message);
+    return { poNumber: String(data?.po_number ?? "") };
   });
 }
 
 export async function approvePurchaseOrderAction(poId: string): Promise<ActionResponse> {
   return runAction(async () => {
-    const user = await requireRole([
-      "Owner / Demand Planner",
-      "Purchasing Staff",
-      "Administrator",
-    ]);
+    const user = await requireRole(["Owner / Demand Planner", "Administrator"]);
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("purchase_orders")
       .update({ status: "Approved", authorized_by: user.id })
       .eq("id", requireText(poId, "PO ID"))
-      .eq("status", "Pending Approval");
+      .eq("status", "Pending Approval")
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error("Purchase order is not awaiting approval.");
+    }
   });
 }
 
@@ -653,6 +574,7 @@ export async function applyForecastOverrideAction(
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("recompute_demand_forecasts", {
       p_promo_id: promoId || null,
+      p_clear_promo: promoId === null,
     });
     if (error) throw new Error(error.message);
     return data;

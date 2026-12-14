@@ -1,34 +1,32 @@
 /**
- * Assert-based self-check for validation helpers and security invariants.
- * Run: node scripts/verify-scm.mjs
+ * Assert-based self-check importing real application validation & security rules.
+ * Run: node --experimental-strip-types scripts/verify-scm.mjs
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-
-// Inline mirror check of lib/validation rules
-const requireText = (v, l) => {
-  if (typeof v !== "string" || !v.trim()) throw new Error(`${l} is required.`);
-  return v.trim();
-};
-const requireNonNeg = (v, l) => {
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) throw new Error(`${l} must be >= 0`);
-  return n;
-};
-const requirePosInt = (v, l) => {
-  const n = Number(v);
-  if (!Number.isInteger(n) || n <= 0) throw new Error(`${l} must be > 0 integer`);
-  return n;
-};
+import {
+  assertEnum,
+  requireEmail,
+  requireNonNegativeNumber,
+  requirePositiveInt,
+  requirePositiveNumber,
+  requireText,
+} from "../lib/validation.ts";
 
 assert.equal(requireText("  Graham  ", "Material"), "Graham");
 assert.throws(() => requireText("   ", "Material"));
-assert.equal(requireNonNeg(0, "Price"), 0);
-assert.throws(() => requireNonNeg(-1, "Price"));
-assert.equal(requirePosInt("5", "Qty"), 5);
-assert.throws(() => requirePosInt("1.5", "Qty"));
-assert.throws(() => requirePosInt(0, "Qty"));
+assert.equal(requireNonNegativeNumber(0, "Price"), 0);
+assert.throws(() => requireNonNegativeNumber(-1, "Price"));
+assert.equal(requirePositiveNumber("0.25", "Qty"), 0.25);
+assert.throws(() => requirePositiveNumber(0, "Qty"));
+assert.equal(requirePositiveInt("5", "Qty"), 5);
+assert.throws(() => requirePositiveInt("1.5", "Qty"));
+assert.throws(() => requirePositiveInt(0, "Qty"));
+assert.equal(requireEmail("  Owner@BerryBlush.Local "), "owner@berryblush.local");
+assert.throws(() => requireEmail("not-an-email"));
+assert.equal(assertEnum("Fulfilled", ["New", "Fulfilled"], "Status"), "Fulfilled");
+assert.throws(() => assertEnum("Invalid", ["New", "Fulfilled"], "Status"));
 
 // Security invariant: no hardcoded demo passwords in client/UI bundles
 const uiRoots = ["app", "components"];
@@ -51,4 +49,12 @@ for (const dir of uiRoots) {
   walk(path.resolve(process.cwd(), dir));
 }
 
-console.log("SCM validation & UI security checks passed.");
+// Security invariant: latest SQL migration enforces inactive-user and forecast auth guards
+const latestMigration = fs.readFileSync(
+  path.resolve(process.cwd(), "supabase/migrations/0003_security_and_integrity_fixes.sql"),
+  "utf8"
+);
+assert.match(latestMigration, /u\.status <> 'Inactive'/);
+assert.match(latestMigration, /IF NOT public\.is_internal_staff\(\)/);
+
+console.log("SCM validation & security checks passed.");

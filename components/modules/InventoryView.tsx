@@ -94,7 +94,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
     });
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = (id: string, materialName: string) => {
+    if (
+      !window.confirm(
+        `Delete ${materialName}? Materials with audit or recipe history cannot be deleted.`
+      )
+    ) {
+      return;
+    }
     setFeedback(null);
     startTransition(async () => {
       const res = await deleteMaterialAction(id);
@@ -296,7 +303,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
                             type="button"
                             className="mini-action-btn"
                             disabled={isPending}
-                            onClick={() => handleDelete(item.id)}
+                            onClick={() => handleDelete(item.id, item.name)}
                           >
                             Delete
                           </button>

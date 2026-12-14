@@ -23,7 +23,9 @@ export async function loadDashboardWorkspace(
 ): Promise<DashboardWorkspaceData> {
   const supabase = await createClient();
   const isStaff = INTERNAL_STAFF_ROLES.includes(currentUser.role);
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const horizonEndStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+  }).format(new Date(Date.now() + 7 * 86400000));
 
   const [
     productsRes,
@@ -32,6 +34,7 @@ export async function loadDashboardWorkspace(
     suppliersRes,
     ordersRes,
     posRes,
+    openInboundPosRes,
     movementsRes,
     promotionsRes,
     forecastsRes,
@@ -48,36 +51,64 @@ export async function loadDashboardWorkspace(
       .from("orders")
       .select("*, order_items(id, product_id, quantity, unit_price, products(name))")
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(200),
     supabase
       .from("purchase_orders")
       .select(
         "*, suppliers(vendor_name, lead_time_days), purchase_order_items(id, material_id, ordered_qty, received_qty, unit_cost, materials(name, unit))"
       )
       .order("created_at", { ascending: false })
-      .limit(60),
+      .limit(100),
+    isStaff
+      ? supabase
+          .from("purchase_orders")
+          .select("expected_delivery, purchase_order_items(material_id, ordered_qty, received_qty)")
+          .in("status", ["Approved", "Dispatched", "Partially Received"])
+      : Promise.resolve({ data: [], error: null }),
     isStaff
       ? supabase
           .from("stock_movements")
           .select("*, materials(name, unit)")
           .order("created_at", { ascending: false })
           .limit(60)
-      : Promise.resolve({ data: [] }),
-    supabase.from("promotions").select("*, products(name)").order("start_date"),
+      : Promise.resolve({ data: [], error: null }),
+    isStaff
+      ? supabase.from("promotions").select("*, products(name)").order("start_date")
+      : Promise.resolve({ data: [], error: null }),
     isStaff
       ? supabase
           .from("demand_forecasts")
           .select("*")
-          .eq("forecast_date", todayStr)
-      : Promise.resolve({ data: [] }),
+          .order("forecast_date", { ascending: false })
+          .limit(50)
+      : Promise.resolve({ data: [], error: null }),
     isStaff
       ? supabase
           .from("users")
           .select("*, roles(id, name, scope_description)")
           .order("created_at")
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
     supabase.from("roles").select("*").order("id"),
   ]);
+
+  const firstError = [
+    productsRes.error,
+    materialsRes.error,
+    recipesRes.error,
+    suppliersRes.error,
+    ordersRes.error,
+    posRes.error,
+    openInboundPosRes.error,
+    movementsRes.error,
+    promotionsRes.error,
+    forecastsRes.error,
+    usersRes.error,
+    rolesRes.error,
+  ].find(Boolean);
+
+  if (firstError) {
+    throw new Error(`Failed to load supply chain workspace: ${firstError.message}`);
+  }
 
   const products: ProductRecord[] = (productsRes.data ?? []).map((p) => ({
     id: p.id,
@@ -263,7 +294,10 @@ export async function loadDashboardWorkspace(
     };
   });
 
-  const forecastRowsRaw = forecastsRes.data ?? [];
+  const latestForecastDate = forecastsRes.data?.[0]?.forecast_date;
+  const forecastRowsRaw = latestForecastDate
+    ? (forecastsRes.data ?? []).filter((r) => r.forecast_date === latestForecastDate)
+    : [];
   const forecasts: DemandForecastRow[] = products
     .filter((p) => p.isActive)
     .map((p) => {
@@ -313,14 +347,17 @@ export async function loadDashboardWorkspace(
   }
 
   const incomingByMaterial = new Map<string, number>();
-  for (const po of purchaseOrders) {
-    if (!["Approved", "Dispatched", "Partially Received"].includes(po.status)) continue;
-    for (const item of po.items) {
-      const remaining = Math.max(0, item.orderedQty - item.receivedQty);
+  for (const po of openInboundPosRes.data ?? []) {
+    if (po.expected_delivery && po.expected_delivery > horizonEndStr) continue;
+    for (const item of po.purchase_order_items ?? []) {
+      const remaining = Math.max(
+        0,
+        Number(item.ordered_qty) - Number(item.received_qty)
+      );
       if (remaining > 0) {
         incomingByMaterial.set(
-          item.materialId,
-          (incomingByMaterial.get(item.materialId) ?? 0) + remaining
+          item.material_id,
+          (incomingByMaterial.get(item.material_id) ?? 0) + remaining
         );
       }
     }

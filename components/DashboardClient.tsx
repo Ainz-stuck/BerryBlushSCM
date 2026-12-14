@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Header } from "@/components/Header";
-import { Sidebar } from "@/components/Sidebar";
+import { ROLE_ALLOWED_VIEWS, Sidebar } from "@/components/Sidebar";
 import { HeroBanner } from "@/components/HeroBanner";
 import { KpiCard } from "@/components/KpiCard";
 import { ForecastTable } from "@/components/ForecastTable";
@@ -82,7 +82,13 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
       ? "purchaseOrders"
       : "forecast";
 
+  const allowedViews = ROLE_ALLOWED_VIEWS[workspace.currentUser.role] ?? ["orders"];
   const [activeViewId, setActiveViewId] = useState<string>(defaultTab);
+  const handleSelectView = (viewId: string) => {
+    if (allowedViews.includes(viewId)) {
+      setActiveViewId(viewId);
+    }
+  };
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [activeModalAction, setActiveModalAction] =
     useState<PlanningActionItem | null>(null);
@@ -184,7 +190,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
         <Sidebar
           activeViewId={activeViewId}
           userRole={workspace.currentUser.role}
-          onSelectView={setActiveViewId}
+          onSelectView={handleSelectView}
           isOpenMobile={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
         />
@@ -230,7 +236,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
               <ModuleDispatcher
                 activeViewId={activeViewId}
                 workspace={workspace}
-                onReturnToForecast={() => setActiveViewId("forecast")}
+                onReturnToForecast={() => handleSelectView("forecast")}
               />
             </div>
           )}
@@ -243,7 +249,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
         action={activeModalAction}
         currentRole={workspace.currentUser.role}
         onClose={() => setActiveModalAction(null)}
-        onNavigateModule={setActiveViewId}
+        onNavigateModule={handleSelectView}
       />
     </div>
   );

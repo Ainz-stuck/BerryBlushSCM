@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import type { PlanningActionItem, StaffRoleType } from "@/types";
+import { ROLE_ALLOWED_VIEWS } from "@/components/Sidebar";
 
 interface ActionModalProps {
   action: PlanningActionItem | null;
@@ -29,6 +30,11 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   }, [action, onClose]);
 
   if (!action) return null;
+
+  const targetTab = action.targetTab;
+  const canNavigateTarget =
+    Boolean(targetTab && onNavigateModule) &&
+    (ROLE_ALLOWED_VIEWS[currentRole] ?? []).includes(targetTab ?? "");
 
   return (
     <div
@@ -94,12 +100,12 @@ export const ActionModal: React.FC<ActionModalProps> = ({
             <button type="button" className="btn-cancel" onClick={onClose}>
               Close
             </button>
-            {action.targetTab && onNavigateModule && (
+            {canNavigateTarget && (
               <button
                 type="button"
                 className="modal-primary-btn"
                 onClick={() => {
-                  onNavigateModule(action.targetTab!);
+                  if (targetTab) onNavigateModule?.(targetTab);
                   onClose();
                 }}
               >

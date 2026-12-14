@@ -11,11 +11,12 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
 
   const { data: profile } = await supabase
     .from("users")
-    .select("id, full_name, username, email, supplier_id, department, roles(name)")
+    .select("id, full_name, username, email, supplier_id, department, status, roles(name)")
     .eq("id", user.id)
     .maybeSingle();
 
   if (profile) {
+    if (profile.status === "Inactive") return null;
     const roleJoin = Array.isArray(profile.roles)
       ? profile.roles[0]
       : profile.roles;
@@ -45,9 +46,9 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     (typeof user.user_metadata?.full_name === "string" &&
       user.user_metadata.full_name.trim()) ||
     email.split("@")[0];
-  const username = `${email.split("@")[0].replace(/[^a-zA-Z0-9._-]/g, "")}_${user.id.slice(0, 4)}`;
+  const username = `${email.split("@")[0].replace(/[^a-zA-Z0-9._-]/g, "")}_${user.id.slice(0, 8)}`;
 
-  await supabase.from("users").insert({
+  const { error: insertErr } = await supabase.from("users").insert({
     id: user.id,
     full_name: fullName,
     username,
@@ -56,6 +57,8 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     department: "Customer Portal",
     status: "Active",
   });
+
+  if (insertErr) return null;
 
   return {
     id: user.id,

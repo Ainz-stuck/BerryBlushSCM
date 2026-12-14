@@ -48,6 +48,7 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
     "Owner / Demand Planner",
     "Administrator",
   ].includes(role);
+  const canApprovePos = ["Owner / Demand Planner", "Administrator"].includes(role);
   const canReceive = [
     "Purchasing Staff",
     "Inventory Staff",
@@ -324,7 +325,7 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
                       <td><span className={`status-pill ${statusClass}`}>{po.status}</span></td>
                       <td>
                         <div className="row-actions-wrap">
-                          {canManagePos && po.status === "Pending Approval" && (
+                          {canApprovePos && po.status === "Pending Approval" && (
                             <button
                               type="button"
                               disabled={isPending}

@@ -41,6 +41,8 @@ export async function signUpCustomerAction(
   _prevState: AuthActionResult,
   formData: FormData
 ): Promise<AuthActionResult> {
+  let shouldRedirect = false;
+
   try {
     const fullName = requireText(formData.get("fullName"), "Full name");
     const email = requireEmail(formData.get("email"), "Email");
@@ -63,19 +65,25 @@ export async function signUpCustomerAction(
     }
 
     if (data.session) {
-      revalidatePath("/");
-      redirect("/");
+      shouldRedirect = true;
+    } else {
+      return {
+        message:
+          "Account created. Check your inbox if email confirmation is enabled, or sign in below.",
+      };
     }
-
-    return {
-      message:
-        "Account created. Check your inbox if email confirmation is enabled, or sign in below.",
-    };
   } catch (err) {
     return {
       error: err instanceof Error ? err.message : "Unable to register.",
     };
   }
+
+  if (shouldRedirect) {
+    revalidatePath("/");
+    redirect("/");
+  }
+
+  return {};
 }
 
 export async function signOutAction(): Promise<void> {

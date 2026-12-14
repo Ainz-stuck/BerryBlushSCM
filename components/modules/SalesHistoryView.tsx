@@ -12,9 +12,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
 }) => {
   const [selectedChannel, setSelectedChannel] = useState<string>("All");
 
-  const validCompleted = workspace.orders.filter((o) =>
-    ["Fulfilled", "Ready for Pickup"].includes(o.status)
-  );
+  const validCompleted = workspace.orders.filter((o) => o.status === "Fulfilled");
 
   const filteredSales =
     selectedChannel === "All"
@@ -39,7 +37,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             Completed Sales History
           </h2>
           <span className="module-header-subtitle">
-            Valid fulfilled &amp; ready orders from PostgreSQL (cancelled requests excluded from 7-day average)
+            Valid fulfilled orders from PostgreSQL (cancelled requests excluded from 7-day average)
           </span>
         </div>
 

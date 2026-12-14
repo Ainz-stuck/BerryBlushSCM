@@ -11,7 +11,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
 }
 
-const ROLE_ALLOWED_VIEWS: Record<StaffRoleType, string[]> = {
+export const ROLE_ALLOWED_VIEWS: Record<StaffRoleType, string[]> = {
   "Owner / Demand Planner": [
     "overview",
     "forecast",
@@ -172,8 +172,6 @@ export const WORKFLOW_GROUPS: WorkflowGroup[] = [
     ],
   },
 ];
-
-export const NAV_ITEMS: NavItem[] = WORKFLOW_GROUPS.flatMap((group) => group.items);
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeViewId,
