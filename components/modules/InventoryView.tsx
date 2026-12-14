@@ -17,7 +17,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [filterCategory, setFilterCategory] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [panelMode, setPanelMode] = useState<"none" | "material" | "adjust">("none");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Material Form State
@@ -29,6 +31,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
   const [reorderPoint, setReorderPoint] = useState("5");
   const [maxCapacity, setMaxCapacity] = useState("50");
   const [unitCost, setUnitCost] = useState("180");
+  const [supplierId, setSupplierId] = useState<string>("");
 
   // Adjustment Form State
   const [adjMatId, setAdjMatId] = useState(workspace.materials[0]?.id ?? "");
@@ -42,33 +45,71 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
     "Administrator",
   ].includes(workspace.currentUser.role);
 
-  const filteredItems =
-    filterCategory === "All"
-      ? workspace.materials
-      : workspace.materials.filter((i) => i.category === filterCategory);
+  const q = searchQuery.trim().toLowerCase();
+  const filteredItems = workspace.materials.filter((i) => {
+    if (filterCategory !== "All" && i.category !== filterCategory) return false;
+    if (!q) return true;
+    return (
+      i.name.toLowerCase().includes(q) ||
+      i.sku.toLowerCase().includes(q) ||
+      (i.supplierName ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  const openNewMaterial = () => {
+    setEditingId(null);
+    setSku("");
+    setName("");
+    setCategory("Ingredients");
+    setUnit("kg");
+    setOnHandQty("10");
+    setReorderPoint("5");
+    setMaxCapacity("50");
+    setUnitCost("180");
+    setSupplierId("");
+    setPanelMode((m) => (m === "material" && !editingId ? "none" : "material"));
+  };
+
+  const openEditMaterial = (item: DashboardWorkspaceData["materials"][number]) => {
+    setEditingId(item.id);
+    setSku(item.sku);
+    setName(item.name);
+    setCategory(item.category);
+    setUnit(item.unit);
+    setOnHandQty(String(item.onHandQty));
+    setReorderPoint(String(item.reorderPoint));
+    setMaxCapacity(String(item.maxCapacity));
+    setUnitCost(String(item.unitCost));
+    setSupplierId(item.supplierId ?? "");
+    setPanelMode("material");
+    setFeedback(null);
+  };
 
   const handleSaveMaterial = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
       const res = await upsertMaterialAction({
+        id: editingId ?? undefined,
         sku,
         name,
         category,
         unit,
-        onHandQty: Number(onHandQty),
+        onHandQty: editingId ? undefined : Number(onHandQty),
         reorderPoint: Number(reorderPoint),
         maxCapacity: Number(maxCapacity),
         unitCost: Number(unitCost),
+        supplierId: supplierId || null,
       });
       if (!res.ok) {
         setFeedback(res.error ?? "Failed to save material.");
         return;
       }
       setPanelMode("none");
+      setEditingId(null);
       setSku("");
       setName("");
-      setFeedback("Material saved to PostgreSQL.");
+      setFeedback(editingId ? "Material updated." : "Material saved to PostgreSQL.");
       router.refresh();
     });
   };
@@ -129,6 +170,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
         </div>
 
         <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search SKU or material..."
+            aria-label="Search inventory materials"
+            style={{ width: "180px" }}
+          />
           <select
             id="inventory-category-filter"
             name="inventoryCategoryFilter"
@@ -158,11 +208,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
               <button
                 type="button"
                 className="mode-toggle-btn"
-                onClick={() =>
-                  setPanelMode((m) => (m === "material" ? "none" : "material"))
-                }
+                onClick={openNewMaterial}
               >
-                {panelMode === "material" ? "Cancel" : "+ New Material"}
+                {panelMode === "material" && !editingId ? "Cancel" : "+ New Material"}
               </button>
             </>
           )}
@@ -195,10 +243,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
                 <label htmlFor="mat-unit">Unit</label>
                 <input id="mat-unit" value={unit} onChange={(e) => setUnit(e.target.value)} required />
               </div>
-              <div className="auth-field">
-                <label htmlFor="mat-onhand">Initial Stock</label>
-                <input id="mat-onhand" type="number" min={0} step="0.01" value={onHandQty} onChange={(e) => setOnHandQty(e.target.value)} required />
-              </div>
+              {!editingId && (
+                <div className="auth-field">
+                  <label htmlFor="mat-onhand">Initial Stock</label>
+                  <input id="mat-onhand" type="number" min={0} step="0.01" value={onHandQty} onChange={(e) => setOnHandQty(e.target.value)} required />
+                </div>
+              )}
               <div className="auth-field">
                 <label htmlFor="mat-reorder">Reorder Pt</label>
                 <input id="mat-reorder" type="number" min={0} step="0.01" value={reorderPoint} onChange={(e) => setReorderPoint(e.target.value)} required />
@@ -211,10 +261,31 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
                 <label htmlFor="mat-cost">Unit Cost (&#8369;)</label>
                 <input id="mat-cost" type="number" min={0} step="0.01" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} required />
               </div>
+              <div className="auth-field">
+                <label htmlFor="mat-sup">Supplier</label>
+                <select id="mat-sup" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                  <option value="">Unassigned</option>
+                  {workspace.suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>{s.vendorName}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="inline-crud-actions">
+              {editingId && (
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  onClick={() => {
+                    setEditingId(null);
+                    setPanelMode("none");
+                  }}
+                >
+                  Cancel Edit
+                </button>
+              )}
               <button type="submit" className="modal-primary-btn" disabled={isPending}>
-                {isPending ? "Saving..." : "Save Material"}
+                {isPending ? "Saving..." : editingId ? "Update Material" : "Save Material"}
               </button>
             </div>
           </form>
@@ -299,14 +370,24 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
                       <td><span className={`status-pill ${statusClass}`}>{item.status}</span></td>
                       {canEdit && (
                         <td>
-                          <button
-                            type="button"
-                            className="mini-action-btn"
-                            disabled={isPending}
-                            onClick={() => handleDelete(item.id, item.name)}
-                          >
-                            Delete
-                          </button>
+                          <div className="row-actions-wrap">
+                            <button
+                              type="button"
+                              className="mini-action-btn"
+                              disabled={isPending}
+                              onClick={() => openEditMaterial(item)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="mini-action-btn"
+                              disabled={isPending}
+                              onClick={() => handleDelete(item.id, item.name)}
+                            >
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       )}
                     </tr>

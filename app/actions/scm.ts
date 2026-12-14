@@ -18,6 +18,17 @@ export interface ActionResponse<T = unknown> {
   data?: T;
 }
 
+function formatActionError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : "Operation failed.";
+  if (msg.includes("duplicate key value")) {
+    return "A record with that unique SKU, email, or code already exists.";
+  }
+  if (msg.includes("violates foreign key constraint")) {
+    return "Cannot delete this record because it is referenced by existing recipes, orders, or audit logs.";
+  }
+  return msg;
+}
+
 async function runAction<T>(fn: () => Promise<T>): Promise<ActionResponse<T>> {
   try {
     const data = await fn();
@@ -26,7 +37,7 @@ async function runAction<T>(fn: () => Promise<T>): Promise<ActionResponse<T>> {
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Operation failed.",
+      error: formatActionError(err),
     };
   }
 }
@@ -316,6 +327,18 @@ export async function upsertProductAction(input: {
   });
 }
 
+export async function deleteProductAction(id: string): Promise<ActionResponse> {
+  return runAction(async () => {
+    await requireRole(["Owner / Demand Planner", "Administrator"]);
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", requireText(id, "Product ID"));
+    if (error) throw new Error(error.message);
+  });
+}
+
 export async function upsertRecipeItemAction(input: {
   productId: string;
   materialId: string;
@@ -402,6 +425,18 @@ export async function upsertSupplierAction(input: {
   });
 }
 
+export async function deleteSupplierAction(id: string): Promise<ActionResponse> {
+  return runAction(async () => {
+    await requireRole(["Purchasing Staff", "Owner / Demand Planner", "Administrator"]);
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("suppliers")
+      .delete()
+      .eq("id", requireText(id, "Supplier ID"));
+    if (error) throw new Error(error.message);
+  });
+}
+
 export async function createPurchaseOrderAction(input: {
   supplierId: string;
   expectedDelivery: string;
@@ -455,6 +490,23 @@ export async function approvePurchaseOrderAction(poId: string): Promise<ActionRe
     if (error) throw new Error(error.message);
     if (!data || data.length === 0) {
       throw new Error("Purchase order is not awaiting approval.");
+    }
+  });
+}
+
+export async function cancelPurchaseOrderAction(poId: string): Promise<ActionResponse> {
+  return runAction(async () => {
+    await requireRole(["Purchasing Staff", "Owner / Demand Planner", "Administrator"]);
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("purchase_orders")
+      .update({ status: "Cancelled" })
+      .eq("id", requireText(poId, "PO ID"))
+      .eq("status", "Pending Approval")
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) {
+      throw new Error("Only Pending Approval purchase orders can be cancelled.");
     }
   });
 }
@@ -562,6 +614,18 @@ export async function upsertPromotionAction(input: {
       ? supabase.from("promotions").update(payload).eq("id", input.id)
       : supabase.from("promotions").insert(payload);
     const { error } = await query;
+    if (error) throw new Error(error.message);
+  });
+}
+
+export async function deletePromotionAction(id: string): Promise<ActionResponse> {
+  return runAction(async () => {
+    await requireRole(["Owner / Demand Planner", "Administrator"]);
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("promotions")
+      .delete()
+      .eq("id", requireText(id, "Promotion ID"));
     if (error) throw new Error(error.message);
   });
 }

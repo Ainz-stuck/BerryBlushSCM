@@ -7,15 +7,7 @@ interface KpiCardProps {
   card: KpiCardItem;
 }
 
-const SPARKLINE_PATHS: Record<KpiCardItem["iconType"], string> = {
-  cup: "M2 20 L10 17 L18 18 L26 12 L34 14 L42 7 L50 4",
-  shortage: "M2 7 L10 9 L18 11 L26 10 L34 15 L42 18 L50 21",
-  slow: "M2 13 L10 13 L18 14 L26 13 L34 14 L42 13 L50 14",
-  purchase: "M2 18 L12 18 L22 10 L32 10 L42 6 L50 6",
-};
-
 export const KpiCard: React.FC<KpiCardProps> = ({ card }) => {
-  const isWireframe = card.value === "--";
 
   const renderIcon = (type: KpiCardItem["iconType"]) => {
     const props = {
@@ -78,30 +70,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({ card }) => {
         </div>
 
         <div className="kpi-metric-row">
-          <span className={`kpi-value-placeholder ${isWireframe ? "is-wireframe" : ""}`}>
-            {card.value}
-          </span>
-
-          {!isWireframe ? (
-            <svg
-              className={`kpi-sparkline spark-${card.accentType || "berry"}`}
-              width="54"
-              height="24"
-              viewBox="0 0 52 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d={SPARKLINE_PATHS[card.iconType]}
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          ) : (
-            <span className="kpi-wireframe-rule" aria-hidden="true" />
-          )}
+          <span className="kpi-value-placeholder">{card.value}</span>
         </div>
 
         <div className="kpi-footer-meta">

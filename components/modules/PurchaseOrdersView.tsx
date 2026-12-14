@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { DashboardWorkspaceData, PurchaseOrderRecord } from "@/types";
 import {
   approvePurchaseOrderAction,
+  cancelPurchaseOrderAction,
   createPurchaseOrderAction,
   receivePurchaseOrderAction,
   supplierAcknowledgePoAction,
@@ -20,13 +21,21 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
   const [showCreate, setShowCreate] = useState(false);
 
   const [supplierId, setSupplierId] = useState(workspace.suppliers[0]?.id ?? "");
-  const [materialId, setMaterialId] = useState(workspace.materials[0]?.id ?? "");
-  const [orderedQty, setOrderedQty] = useState("20");
+  const [poLines, setPoLines] = useState<{ materialId: string; orderedQty: string }[]>([
+    { materialId: workspace.materials[0]?.id ?? "", orderedQty: "20" },
+  ]);
   const [expectedDelivery, setExpectedDelivery] = useState("");
   const [notes, setNotes] = useState("");
+
+  // Dispatch dialog state (Supplier / Purchasing ETA + Note)
+  const [dispatchingPo, setDispatchingPo] = useState<PurchaseOrderRecord | null>(null);
+  const [dispatchEta, setDispatchEta] = useState("");
+  const [dispatchNote, setDispatchNote] = useState("");
 
   const toggleCreatePo = () => {
     setShowCreate((prev) => {
@@ -59,6 +68,17 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
 
   const advisories = workspace.materialGaps.filter((g) => g.shortageQty > 0);
 
+  const q = searchQuery.trim().toLowerCase();
+  const filteredPos = workspace.purchaseOrders.filter((po) => {
+    if (statusFilter !== "All" && po.status !== statusFilter) return false;
+    if (!q) return true;
+    return (
+      po.poNumber.toLowerCase().includes(q) ||
+      po.vendorName.toLowerCase().includes(q) ||
+      po.items.some((i) => i.materialName.toLowerCase().includes(q))
+    );
+  });
+
   const handleCreatePo = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
@@ -67,7 +87,10 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
         supplierId,
         expectedDelivery,
         notes,
-        items: [{ materialId, orderedQty: Number(orderedQty) }],
+        items: poLines.map((line) => ({
+          materialId: line.materialId,
+          orderedQty: Number(line.orderedQty),
+        })),
       });
       if (!res.ok) {
         setFeedback(res.error ?? "Failed to create PO.");
@@ -75,7 +98,37 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
       }
       setShowCreate(false);
       setNotes("");
+      setPoLines([{ materialId: workspace.materials[0]?.id ?? "", orderedQty: "20" }]);
       setFeedback(`Purchase order ${res.data?.poNumber ?? ""} created.`);
+      router.refresh();
+    });
+  };
+
+  const openDispatchPanel = (po: PurchaseOrderRecord) => {
+    setDispatchingPo(po);
+    setDispatchEta(
+      po.expectedDelivery ?? new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
+    );
+    setDispatchNote(po.notes ?? "");
+    setFeedback(null);
+  };
+
+  const handleSubmitDispatch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dispatchingPo) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await supplierAcknowledgePoAction({
+        poId: dispatchingPo.id,
+        expectedDelivery: dispatchEta,
+        note: dispatchNote,
+      });
+      if (!res.ok) {
+        setFeedback(res.error ?? "Dispatch confirmation failed.");
+        return;
+      }
+      setFeedback(`${dispatchingPo.poNumber} marked Dispatched.`);
+      setDispatchingPo(null);
       router.refresh();
     });
   };
@@ -162,15 +215,41 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
           </span>
         </div>
 
-        {canManagePos && (
-          <button
-            type="button"
-            className="mode-toggle-btn"
-            onClick={toggleCreatePo}
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search PO or vendor..."
+            aria-label="Search purchase orders"
+            style={{ width: "175px" }}
+          />
+          <select
+            className="module-search-input"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter purchase orders by status"
+            style={{ width: "155px" }}
           >
-            {showCreate ? "Cancel" : "+ Create PO"}
-          </button>
-        )}
+            <option value="All">All Statuses</option>
+            <option value="Pending Approval">Pending Approval</option>
+            <option value="Approved">Approved</option>
+            <option value="Dispatched">Dispatched</option>
+            <option value="Partially Received">Partially Received</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+          {canManagePos && (
+            <button
+              type="button"
+              className="mode-toggle-btn"
+              onClick={toggleCreatePo}
+            >
+              {showCreate ? "Cancel" : "+ Create PO"}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="module-content-body module-list-stack">
@@ -219,18 +298,6 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
                 </select>
               </div>
               <div className="auth-field">
-                <label htmlFor="po-mat">Material</label>
-                <select id="po-mat" value={materialId} onChange={(e) => setMaterialId(e.target.value)} required>
-                  {workspace.materials.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>
-                  ))}
-                </select>
-              </div>
-              <div className="auth-field">
-                <label htmlFor="po-qty">Order Quantity</label>
-                <input id="po-qty" type="number" min={0.01} step="0.01" value={orderedQty} onChange={(e) => setOrderedQty(e.target.value)} required />
-              </div>
-              <div className="auth-field">
                 <label htmlFor="po-eta">Expected Delivery</label>
                 <input id="po-eta" type="date" value={expectedDelivery} onChange={(e) => setExpectedDelivery(e.target.value)} required />
               </div>
@@ -239,8 +306,92 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
                 <input id="po-note" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Delivery dock notes" />
               </div>
             </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "10px" }}>
+              {poLines.map((line, idx) => (
+                <div key={idx} className="inline-crud-grid" style={{ alignItems: "end" }}>
+                  <div className="auth-field">
+                    <label htmlFor={`po-mat-${idx}`}>Material #{idx + 1}</label>
+                    <select
+                      id={`po-mat-${idx}`}
+                      value={line.materialId}
+                      onChange={(e) =>
+                        setPoLines((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, materialId: e.target.value } : row))
+                        )
+                      }
+                      required
+                    >
+                      {workspace.materials.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="auth-field">
+                    <label htmlFor={`po-qty-${idx}`}>Order Quantity</label>
+                    <input
+                      id={`po-qty-${idx}`}
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      value={line.orderedQty}
+                      onChange={(e) =>
+                        setPoLines((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, orderedQty: e.target.value } : row))
+                        )
+                      }
+                      required
+                    />
+                  </div>
+                  {poLines.length > 1 && (
+                    <button
+                      type="button"
+                      className="mini-action-btn"
+                      onClick={() => setPoLines((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
             <div className="inline-crud-actions">
+              <button
+                type="button"
+                className="btn-cancel"
+                onClick={() =>
+                  setPoLines((prev) => [
+                    ...prev,
+                    { materialId: workspace.materials[0]?.id ?? "", orderedQty: "10" },
+                  ])
+                }
+              >
+                + Add Material Line
+              </button>
               <button type="submit" className="modal-primary-btn" disabled={isPending}>Submit PO</button>
+            </div>
+          </form>
+        )}
+
+        {dispatchingPo && (
+          <form onSubmit={handleSubmitDispatch} className="inline-crud-card">
+            <div className="param-label-row" style={{ marginBottom: "8px" }}>
+              <span className="param-title">Confirm Dispatch for {dispatchingPo.poNumber}</span>
+              <button type="button" className="mini-action-btn" onClick={() => setDispatchingPo(null)}>Cancel</button>
+            </div>
+            <div className="inline-crud-grid">
+              <div className="auth-field">
+                <label htmlFor="disp-eta">Confirmed Delivery ETA</label>
+                <input id="disp-eta" type="date" value={dispatchEta} onChange={(e) => setDispatchEta(e.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="disp-note">Dispatch / Waybill Note</label>
+                <input id="disp-note" value={dispatchNote} onChange={(e) => setDispatchNote(e.target.value)} placeholder="Truck plate or batch note" />
+              </div>
+            </div>
+            <div className="inline-crud-actions">
+              <button type="submit" className="modal-primary-btn" disabled={isPending}>
+                Confirm Dispatch
+              </button>
             </div>
           </form>
         )}
@@ -300,10 +451,12 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {workspace.purchaseOrders.map((po) => {
+                {filteredPos.map((po) => {
                   const statusClass =
                     po.status === "Completed"
                       ? "status-instock"
+                      : po.status === "Cancelled"
+                      ? "status-critical"
                       : po.status === "Pending Approval"
                       ? "status-reorder"
                       : po.status === "Partially Received"
@@ -341,18 +494,29 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
                               Approve
                             </button>
                           )}
+                          {canManagePos && po.status === "Pending Approval" && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              className="mini-action-btn"
+                              onClick={() => {
+                                if (!window.confirm(`Cancel ${po.poNumber}?`)) return;
+                                startTransition(async () => {
+                                  const res = await cancelPurchaseOrderAction(po.id);
+                                  setFeedback(res.ok ? `${po.poNumber} cancelled.` : res.error ?? "Failed");
+                                  router.refresh();
+                                });
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          )}
                           {canAcknowledgeDispatch && po.status === "Approved" && (
                             <button
                               type="button"
                               disabled={isPending}
                               className="mini-action-btn"
-                              onClick={() =>
-                                startTransition(async () => {
-                                  const res = await supplierAcknowledgePoAction({ poId: po.id });
-                                  setFeedback(res.ok ? `${po.poNumber} marked Dispatched.` : res.error ?? "Failed");
-                                  router.refresh();
-                                })
-                              }
+                              onClick={() => openDispatchPanel(po)}
                             >
                               Mark Dispatched
                             </button>

@@ -1,0 +1,20 @@
+# Local Supabase CLI configuration for offline development / demo backup
+project_id = "berry-blush-scm"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+enable_signup = true

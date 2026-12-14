@@ -15,6 +15,7 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [editing, setEditing] = useState<StaffUserRecord | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [roleId, setRoleId] = useState<number>(1);
   const [supplierId, setSupplierId] = useState<string>("");
   const [department, setDepartment] = useState<string>("");
@@ -22,6 +23,16 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const isAdmin = workspace.currentUser.role === "Administrator";
+  const q = searchQuery.trim().toLowerCase();
+  const filteredUsers = workspace.users.filter((u) => {
+    if (!q) return true;
+    return (
+      u.fullName.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      u.role.toLowerCase().includes(q) ||
+      u.department.toLowerCase().includes(q)
+    );
+  });
 
   const startEdit = (user: StaffUserRecord) => {
     setEditing(user);
@@ -70,6 +81,17 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
           <span className="module-header-subtitle">
             Authenticated staff, supplier, and customer profiles enforced by PostgreSQL RLS
           </span>
+        </div>
+        <div className="module-header-actions">
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search user, role, or email..."
+            aria-label="Search users"
+            style={{ width: "200px" }}
+          />
         </div>
       </div>
 
@@ -134,7 +156,7 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {workspace.users.map((user) => (
+                {filteredUsers.map((user) => (
                   <tr key={user.id}>
                     <td>
                       <strong>{user.fullName}</strong>

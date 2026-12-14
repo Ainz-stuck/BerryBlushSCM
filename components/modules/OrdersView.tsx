@@ -17,13 +17,16 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showCreate, setShowCreate] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
   const [customerName, setCustomerName] = useState(
     workspace.currentUser.role === "Customer" ? workspace.currentUser.fullName : ""
   );
   const [channel, setChannel] = useState("Instagram");
   const [scheduledPickup, setScheduledPickup] = useState("Today, 4:00 PM");
-  const [productId, setProductId] = useState(workspace.products[0]?.id ?? "");
-  const [quantity, setQuantity] = useState("2");
+  const [orderLines, setOrderLines] = useState<{ productId: string; quantity: string }[]>([
+    { productId: workspace.products[0]?.id ?? "", quantity: "2" },
+  ]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [shortageAlerts, setShortageAlerts] = useState<
     { material_name: string; unit: string; required: number; available: number; short_by: number }[]
@@ -32,6 +35,18 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
   const role = workspace.currentUser.role;
   const canManageOrders = ["Order Staff", "Owner / Demand Planner", "Administrator"].includes(role);
   const canPlaceOrders = canManageOrders || role === "Customer";
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredOrders = workspace.orders.filter((o) => {
+    if (statusFilter !== "All" && o.status !== statusFilter) return false;
+    if (!q) return true;
+    return (
+      o.orderCode.toLowerCase().includes(q) ||
+      o.customerName.toLowerCase().includes(q) ||
+      o.channel.toLowerCase().includes(q) ||
+      o.items.some((i) => i.productName.toLowerCase().includes(q))
+    );
+  });
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +57,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
         customerName,
         channel,
         scheduledPickup,
-        items: [{ productId, quantity: Number(quantity) }],
+        items: orderLines.map((line) => ({
+          productId: line.productId,
+          quantity: Number(line.quantity),
+        })),
       });
       if (!res.ok) {
         setFeedback(res.error ?? "Failed to create order.");
@@ -50,6 +68,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
       }
       setShowCreate(false);
       if (role !== "Customer") setCustomerName("");
+      setOrderLines([{ productId: workspace.products[0]?.id ?? "", quantity: "2" }]);
       setFeedback(`Order ${res.data?.orderCode ?? ""} recorded.`);
       router.refresh();
     });
@@ -112,15 +131,42 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
           </span>
         </div>
 
-        {canPlaceOrders && (
-          <button
-            type="button"
-            className="mode-toggle-btn"
-            onClick={() => setShowCreate((prev) => !prev)}
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search order or customer..."
+            aria-label="Search orders"
+            style={{ width: "180px" }}
+          />
+          <select
+            className="module-search-input"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter orders by status"
+            style={{ width: "145px" }}
           >
-            <span>{showCreate ? "Cancel" : "+ New Order"}</span>
-          </button>
-        )}
+            <option value="All">All Statuses</option>
+            <option value="New">New</option>
+            <option value="Pending Stock">Pending Stock</option>
+            <option value="Confirmed">Confirmed</option>
+            <option value="In Preparation">In Preparation</option>
+            <option value="Ready for Pickup">Ready for Pickup</option>
+            <option value="Fulfilled">Fulfilled</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+          {canPlaceOrders && (
+            <button
+              type="button"
+              className="mode-toggle-btn"
+              onClick={() => setShowCreate((prev) => !prev)}
+            >
+              <span>{showCreate ? "Cancel" : "+ New Order"}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="module-content-body module-list-stack">
@@ -172,35 +218,6 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
               )}
 
               <div className="auth-field">
-                <label htmlFor="ord-prod">Product</label>
-                <select
-                  id="ord-prod"
-                  value={productId}
-                  onChange={(e) => setProductId(e.target.value)}
-                  required
-                >
-                  {workspace.products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} (&#8369;{p.unitPrice.toFixed(0)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="auth-field">
-                <label htmlFor="ord-qty">Cup / Bundle Qty</label>
-                <input
-                  id="ord-qty"
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="auth-field">
                 <label htmlFor="ord-pickup">Pickup Window</label>
                 <input
                   id="ord-pickup"
@@ -211,7 +228,70 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
               </div>
             </div>
 
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "10px" }}>
+              {orderLines.map((line, idx) => (
+                <div key={idx} className="inline-crud-grid" style={{ alignItems: "end" }}>
+                  <div className="auth-field">
+                    <label htmlFor={`ord-prod-${idx}`}>Product #{idx + 1}</label>
+                    <select
+                      id={`ord-prod-${idx}`}
+                      value={line.productId}
+                      onChange={(e) =>
+                        setOrderLines((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, productId: e.target.value } : row))
+                        )
+                      }
+                      required
+                    >
+                      {workspace.products.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (&#8369;{p.unitPrice.toFixed(0)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="auth-field">
+                    <label htmlFor={`ord-qty-${idx}`}>Qty</label>
+                    <input
+                      id={`ord-qty-${idx}`}
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={line.quantity}
+                      onChange={(e) =>
+                        setOrderLines((prev) =>
+                          prev.map((row, i) => (i === idx ? { ...row, quantity: e.target.value } : row))
+                        )
+                      }
+                      required
+                    />
+                  </div>
+                  {orderLines.length > 1 && (
+                    <button
+                      type="button"
+                      className="mini-action-btn"
+                      onClick={() => setOrderLines((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
             <div className="inline-crud-actions">
+              <button
+                type="button"
+                className="btn-cancel"
+                onClick={() =>
+                  setOrderLines((prev) => [
+                    ...prev,
+                    { productId: workspace.products[0]?.id ?? "", quantity: "1" },
+                  ])
+                }
+              >
+                + Add Product Line
+              </button>
               <button type="submit" className="modal-primary-btn" disabled={isPending}>
                 {isPending ? "Saving..." : "Submit Order"}
               </button>
@@ -234,7 +314,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
                 </tr>
               </thead>
               <tbody>
-                {workspace.orders.map((ord) => {
+                {filteredOrders.map((ord) => {
                   const statusClass =
                     ord.status === "Fulfilled" || ord.status === "Ready for Pickup"
                       ? "status-instock"

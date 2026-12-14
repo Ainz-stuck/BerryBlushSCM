@@ -19,13 +19,28 @@ export async function signInAction(
     const password = requireText(formData.get("password"), "Password");
 
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     if (error) {
       return { error: error.message };
+    }
+
+    if (data.user) {
+      const { data: profile } = await supabase
+        .from("users")
+        .select("status")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      if (profile?.status === "Inactive") {
+        await supabase.auth.signOut();
+        return { error: "This account is inactive. Contact a System Administrator." };
+      }
+
+      await supabase.rpc("touch_last_login");
     }
   } catch (err) {
     return {

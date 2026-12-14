@@ -2,15 +2,7 @@
 
 import React, { useState } from "react";
 
-interface HeroBannerProps {
-  isSampleDataMode: boolean;
-  onSetSampleDataMode: (live: boolean) => void;
-}
-
-export const HeroBanner: React.FC<HeroBannerProps> = ({
-  isSampleDataMode,
-  onSetSampleDataMode,
-}) => {
+export const HeroBanner: React.FC = () => {
   const [isContextOpen, setIsContextOpen] = useState<boolean>(false);
 
   return (
@@ -33,28 +25,6 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         </div>
 
         <div className="workspace-intro-controls">
-          {/* Segmented Model / Wireframe Switcher */}
-          <div
-            className="segmented-mode-control"
-            role="group"
-            aria-label="Dashboard Data Mode"
-          >
-            <button
-              type="button"
-              className={`segmented-btn ${isSampleDataMode ? "is-active" : ""}`}
-              onClick={() => onSetSampleDataMode(true)}
-            >
-              Live Model
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${!isSampleDataMode ? "is-active" : ""}`}
-              onClick={() => onSetSampleDataMode(false)}
-            >
-              Wireframe (--)
-            </button>
-          </div>
-
           {/* Expandable Planning Context Drawer Toggle */}
           <button
             type="button"

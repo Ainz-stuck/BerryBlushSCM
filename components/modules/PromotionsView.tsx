@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { DashboardWorkspaceData } from "@/types";
 import {
   applyForecastOverrideAction,
+  deletePromotionAction,
   upsertPromotionAction,
 } from "@/app/actions/scm";
 
@@ -16,6 +17,8 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showAdd, setShowAdd] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [eventName, setEventName] = useState("");
@@ -27,8 +30,14 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
   const [notes, setNotes] = useState("");
 
   const toggleAddForm = () => {
+    setEditingId(null);
+    setEventName("");
+    setSurgeMultiplier("1.40");
+    setTargetProductId("");
+    setStatus("Upcoming");
+    setNotes("");
     setShowAdd((prev) => {
-      const next = !prev;
+      const next = editingId ? true : !prev;
       if (next && !startDate) {
         const now = new Date();
         setStartDate(now.toISOString().slice(0, 10));
@@ -38,15 +47,39 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
     });
   };
 
+  const openEditPromo = (promo: DashboardWorkspaceData["promotions"][number]) => {
+    setEditingId(promo.id);
+    setEventName(promo.eventName);
+    setStartDate(promo.startDate);
+    setEndDate(promo.endDate);
+    setSurgeMultiplier(String(promo.surgeMultiplier));
+    setTargetProductId(promo.targetProductId ?? "");
+    setStatus(promo.status);
+    setNotes(promo.notes ?? "");
+    setShowAdd(true);
+    setFeedback(null);
+  };
+
   const canManage = ["Owner / Demand Planner", "Administrator"].includes(
     workspace.currentUser.role
   );
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredPromotions = workspace.promotions.filter((p) => {
+    if (!q) return true;
+    return (
+      p.eventName.toLowerCase().includes(q) ||
+      (p.notes ?? "").toLowerCase().includes(q) ||
+      (p.targetProductName ?? "all products").toLowerCase().includes(q)
+    );
+  });
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
       const res = await upsertPromotionAction({
+        id: editingId ?? undefined,
         eventName,
         startDate,
         endDate,
@@ -60,9 +93,20 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
         return;
       }
       setShowAdd(false);
+      setEditingId(null);
       setEventName("");
       setNotes("");
-      setFeedback("Promotion calendar event saved.");
+      setFeedback(editingId ? "Promotion updated." : "Promotion calendar event saved.");
+      router.refresh();
+    });
+  };
+
+  const handleDeletePromo = (id: string, name: string) => {
+    if (!window.confirm(`Delete promotion "${name}"?`)) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deletePromotionAction(id);
+      setFeedback(res.ok ? "Promotion deleted." : res.error ?? "Delete failed.");
       router.refresh();
     });
   };
@@ -100,27 +144,38 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
           </span>
         </div>
 
-        {canManage && (
-          <div className="module-header-actions">
-            {workspace.activePromoId && (
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search events..."
+            aria-label="Search promotions"
+            style={{ width: "170px" }}
+          />
+          {canManage && (
+            <>
+              {workspace.activePromoId && (
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  disabled={isPending}
+                  onClick={() => handleApplyToForecast(null)}
+                >
+                  Reset Baseline (1.00x)
+                </button>
+              )}
               <button
                 type="button"
-                className="btn-cancel"
-                disabled={isPending}
-                onClick={() => handleApplyToForecast(null)}
+                className="mode-toggle-btn"
+                onClick={toggleAddForm}
               >
-                Reset Baseline (1.00x)
+                {showAdd && !editingId ? "Cancel" : "+ Add Event"}
               </button>
-            )}
-            <button
-              type="button"
-              className="mode-toggle-btn"
-              onClick={toggleAddForm}
-            >
-              {showAdd ? "Cancel" : "+ Add Event"}
-            </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="module-content-body module-list-stack">
@@ -153,12 +208,26 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
               <div className="auth-field"><label htmlFor="pr-note">Planner Notes</label><input id="pr-note" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
             </div>
             <div className="inline-crud-actions">
-              <button type="submit" className="modal-primary-btn" disabled={isPending}>Save Promotion</button>
+              {editingId && (
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  onClick={() => {
+                    setEditingId(null);
+                    setShowAdd(false);
+                  }}
+                >
+                  Cancel Edit
+                </button>
+              )}
+              <button type="submit" className="modal-primary-btn" disabled={isPending}>
+                {editingId ? "Update Promotion" : "Save Promotion"}
+              </button>
             </div>
           </form>
         )}
 
-        {workspace.promotions.map((promo) => {
+        {filteredPromotions.map((promo) => {
           const isApplied = workspace.activePromoId === promo.id;
           return (
             <div key={promo.id} className="module-item-card">
@@ -186,16 +255,35 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
               <div className="module-item-stats">
                 <div className="pricing-metric-label">Surge Multiplier</div>
                 <div className="module-item-surge-val">{promo.surgeMultiplier.toFixed(2)}x</div>
-                {canManage && !isApplied && (
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    className="mini-action-btn is-berry"
-                    style={{ marginTop: "6px" }}
-                    onClick={() => handleApplyToForecast(promo.id)}
-                  >
-                    Apply to Forecast
-                  </button>
+                {canManage && (
+                  <div className="row-actions-wrap" style={{ marginTop: "6px", justifyContent: "flex-end" }}>
+                    {!isApplied && (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        className="mini-action-btn is-berry"
+                        onClick={() => handleApplyToForecast(promo.id)}
+                      >
+                        Apply
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      className="mini-action-btn"
+                      onClick={() => openEditPromo(promo)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      className="mini-action-btn"
+                      onClick={() => handleDeletePromo(promo.id, promo.eventName)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 )}
               </div>
             </div>

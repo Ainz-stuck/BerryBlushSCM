@@ -11,6 +11,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ workspace }) => {
   const rankedProducts = [...workspace.forecasts].sort(
     (a, b) => b.last7dUnits - a.last7dUnits
   );
+  const avgProductSales =
+    rankedProducts.length > 0
+      ? rankedProducts.reduce((sum, p) => sum + p.last7dUnits, 0) / rankedProducts.length
+      : 0;
   const slowMaterials = workspace.materials.filter((m) => m.isSlowMoving);
   const spoilageLogs = workspace.stockMovements.filter(
     (sm) => sm.movementType === "SPOILAGE"
@@ -99,19 +103,28 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ workspace }) => {
                 </tr>
               </thead>
               <tbody>
-                {rankedProducts.map((p, idx) => (
+                {rankedProducts.map((p) => {
+                  const isFast = p.last7dUnits > 0 && p.last7dUnits >= avgProductSales;
+                  const tierLabel =
+                    p.last7dUnits === 0
+                      ? "No Sales"
+                      : isFast
+                      ? "Fast Mover"
+                      : "Moderate / Slow";
+                  return (
                   <tr key={p.productId}>
                     <td><strong>{p.productName}</strong></td>
                     <td className="metric-cell-value tabular-figure">{p.last7dUnits}</td>
                     <td className="metric-cell-value tabular-figure">{p.dailyMovingAvg.toFixed(1)}</td>
                     <td className="metric-cell-value tabular-figure">{p.adjusted7dUnits || p.next7dPredictedUnits}</td>
                     <td>
-                      <span className={`status-pill ${idx < 2 ? "status-instock" : "status-neutral"}`}>
-                        {idx < 2 ? "Fast Mover" : "Moderate / Slow"}
+                      <span className={`status-pill ${isFast ? "status-instock" : "status-neutral"}`}>
+                        {tierLabel}
                       </span>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

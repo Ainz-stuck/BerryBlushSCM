@@ -31,6 +31,26 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  if (user) {
+    const { data: profile } = await supabase
+      .from("users")
+      .select("status")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.status === "Inactive") {
+      await supabase.auth.signOut();
+      if (pathname !== "/login") {
+        const url = request.nextUrl.clone();
+        url.pathname = "/login";
+        const redirectRes = NextResponse.redirect(url);
+        response.cookies.getAll().forEach((c) => redirectRes.cookies.set(c));
+        return redirectRes;
+      }
+      return response;
+    }
+  }
+
   if (!user && pathname !== "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/login";

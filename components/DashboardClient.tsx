@@ -21,57 +21,6 @@ interface DashboardClientProps {
   workspace: DashboardWorkspaceData;
 }
 
-const WIREFRAME_KPI_CARDS: KpiCardItem[] = [
-  {
-    id: "kpi-forecasted-cups",
-    title: "Forecasted Cups",
-    value: "--",
-    subtitle: "Predicted next 7-day demand",
-    metricDetail: "Trailing completed orders across dessert variants",
-    badgeText: "Rolling 7-Day",
-    badgeType: "neutral",
-    formulaBadge: "7-Day Moving Avg × 7",
-    accentType: "berry",
-    iconType: "cup",
-  },
-  {
-    id: "kpi-potential-shortage",
-    title: "Potential Shortage",
-    value: "--",
-    subtitle: "Projected ingredient & cup gaps",
-    metricDetail: "Material deficits requiring vendor purchase orders",
-    badgeText: "BOM Gap",
-    badgeType: "warning",
-    formulaBadge: "Required − Projected Available",
-    accentType: "rose",
-    iconType: "shortage",
-  },
-  {
-    id: "kpi-slow-moving",
-    title: "Slow-Moving Items",
-    value: "--",
-    subtitle: "Low-demand items at spoilage/excess risk",
-    metricDetail: "Perishable inventory monitoring",
-    badgeText: "Perishable Risk",
-    badgeType: "warning",
-    formulaBadge: "Perishable Spoilage Risk",
-    accentType: "amber",
-    iconType: "slow",
-  },
-  {
-    id: "kpi-pending-purchases",
-    title: "Pending Purchases",
-    value: "--",
-    subtitle: "Open purchase orders & deliveries",
-    metricDetail: "Scheduled vendor shipments",
-    badgeText: "Inbound POs",
-    badgeType: "info",
-    formulaBadge: "Inbound PO Tracking",
-    accentType: "blue",
-    iconType: "purchase",
-  },
-];
-
 export const DashboardClient: React.FC<DashboardClientProps> = ({
   workspace,
 }) => {
@@ -92,7 +41,6 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [activeModalAction, setActiveModalAction] =
     useState<PlanningActionItem | null>(null);
-  const [isSampleDataMode, setIsSampleDataMode] = useState<boolean>(true);
 
   const totalForecastUnits = workspace.forecasts.reduce(
     (sum, r) => sum + (r.adjusted7dUnits || r.next7dPredictedUnits),
@@ -170,8 +118,6 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
     },
   ];
 
-  const displayedKpis = isSampleDataMode ? liveKpiCards : WIREFRAME_KPI_CARDS;
-
   return (
     <div className="app-shell">
       <div className="editorial-grain-overlay" aria-hidden="true" />
@@ -200,28 +146,19 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
           workspace.currentUser.role !== "Customer" &&
           workspace.currentUser.role !== "Supplier" ? (
             <>
-              <HeroBanner
-                isSampleDataMode={isSampleDataMode}
-                onSetSampleDataMode={setIsSampleDataMode}
-              />
+              <HeroBanner />
 
               <section aria-label="Key Performance Indicators" className="animate-entry delay-1">
                 <div className="kpi-grid-container">
-                  {displayedKpis.map((card) => (
+                  {liveKpiCards.map((card) => (
                     <KpiCard key={card.id} card={card} />
                   ))}
                 </div>
               </section>
 
               <div className="workspace-split-container animate-entry delay-2">
-                <ForecastTable
-                  forecasts={workspace.forecasts}
-                  isSampleDataMode={isSampleDataMode}
-                />
-                <ForecastReviewCard
-                  workspace={workspace}
-                  isSampleDataMode={isSampleDataMode}
-                />
+                <ForecastTable forecasts={workspace.forecasts} />
+                <ForecastReviewCard workspace={workspace} />
               </div>
 
               <div className="animate-entry delay-3">

@@ -7,12 +7,10 @@ import { applyForecastOverrideAction } from "@/app/actions/scm";
 
 interface ForecastReviewCardProps {
   workspace: DashboardWorkspaceData;
-  isSampleDataMode?: boolean;
 }
 
 export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
   workspace,
-  isSampleDataMode = true,
 }) => {
   const router = useRouter();
   const [showOverrideModal, setShowOverrideModal] = useState(false);
@@ -23,8 +21,7 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
     workspace.currentUser.role === "Owner / Demand Planner" ||
     workspace.currentUser.role === "Administrator";
 
-  const isVerifiedWindow =
-    isSampleDataMode && workspace.operatingDaysCount >= 7;
+  const isVerifiedWindow = workspace.operatingDaysCount >= 7;
 
   const avgDaily = workspace.forecasts.reduce(
     (sum, r) => sum + r.dailyMovingAvg,
@@ -56,11 +53,7 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
             className={`status-pill ${isVerifiedWindow ? "status-instock" : "status-reorder"}`}
           >
             <span className="status-dot" aria-hidden="true" />
-            {isSampleDataMode
-              ? isVerifiedWindow
-                ? "Calculated Live"
-                : "Low History"
-              : "Schema View"}
+            {isVerifiedWindow ? "Calculated Live" : "Low History"}
           </span>
         </div>
 
@@ -76,9 +69,7 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
 
             <div className="param-value-box">
               <span className="param-value-text">
-                {isSampleDataMode
-                  ? workspace.activePromoLabel ?? "Baseline (No override selected)"
-                  : "[No event selected]"}
+                {workspace.activePromoLabel ?? "Baseline (No override selected)"}
               </span>
               {canApprovePromo && (
                 <button
@@ -109,7 +100,7 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
                 Moving average <span className="param-value-sub">(&Sigma; completed 7d sales &divide; 7)</span>
               </span>
               <span className="param-stat-badge tabular-figure">
-                {isSampleDataMode ? `${avgDaily.toFixed(1)} units/day` : "--"}
+                {`${avgDaily.toFixed(1)} units/day`}
               </span>
             </div>
           </div>
@@ -138,13 +129,11 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
                   )}
                 </svg>
                 <span className="data-quality-title">
-                  {isSampleDataMode
-                    ? `${workspace.operatingDaysCount} / 7 Operating Days Logged`
-                    : "Insufficient history until available"}
+                  {`${workspace.operatingDaysCount} / 7 Operating Days Logged`}
                 </span>
               </div>
               <span className="param-stat-badge tabular-figure">
-                {isSampleDataMode ? workspace.confidenceStatus : "< 7 Days"}
+                {workspace.confidenceStatus}
               </span>
             </div>
 
@@ -178,13 +167,11 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
                 >
                   <span className="material-chip-name">{gap.materialName}</span>
                   <span className="material-chip-detail tabular-figure">
-                    {isSampleDataMode
-                      ? `${gap.requiredQty} ${gap.unit} req · ${
-                          gap.shortageQty > 0
-                            ? `Short ${gap.shortageQty} ${gap.unit}`
-                            : `Proj Avail ${gap.projectedAvailableQty} ${gap.unit}`
-                        }`
-                      : `Recipe × Forecast`}
+                    {`${gap.requiredQty} ${gap.unit} req · ${
+                      gap.shortageQty > 0
+                        ? `Short ${gap.shortageQty} ${gap.unit}`
+                        : `Proj Avail ${gap.projectedAvailableQty} ${gap.unit}`
+                    }`}
                   </span>
                 </div>
               ))}

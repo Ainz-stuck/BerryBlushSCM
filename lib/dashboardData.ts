@@ -375,7 +375,11 @@ export async function loadDashboardWorkspace(
     const advisoryOrderQty =
       shortageQty > 0 ? Number(Math.max(shortageQty, moq).toFixed(3)) : 0;
     const leadDays = sup?.leadTimeDays ?? null;
-    const lateRisk = Boolean(shortageQty > 0 && leadDays !== null && leadDays >= 3);
+    const dailyNeed = requiredQty / 7;
+    const daysOfCover = dailyNeed > 0 ? projectedAvailableQty / dailyNeed : Infinity;
+    const lateRisk = Boolean(
+      shortageQty > 0 && leadDays !== null && leadDays >= daysOfCover
+    );
 
     return {
       materialId: mat.id,

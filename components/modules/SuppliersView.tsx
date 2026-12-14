@@ -3,7 +3,10 @@
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DashboardWorkspaceData } from "@/types";
-import { upsertSupplierAction } from "@/app/actions/scm";
+import {
+  deleteSupplierAction,
+  upsertSupplierAction,
+} from "@/app/actions/scm";
 
 interface SuppliersViewProps {
   workspace: DashboardWorkspaceData;
@@ -13,6 +16,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showAdd, setShowAdd] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [vendorName, setVendorName] = useState("");
@@ -31,11 +36,52 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
     "Administrator",
   ].includes(workspace.currentUser.role);
 
+  const q = searchQuery.trim().toLowerCase();
+  const filteredSuppliers = workspace.suppliers.filter((s) => {
+    if (!q) return true;
+    return (
+      s.vendorName.toLowerCase().includes(q) ||
+      s.category.toLowerCase().includes(q) ||
+      s.contactPerson.toLowerCase().includes(q) ||
+      s.email.toLowerCase().includes(q)
+    );
+  });
+
+  const openNewSupplier = () => {
+    setEditingId(null);
+    setVendorName("");
+    setCategory("Dairy & Creams");
+    setContactPerson("");
+    setEmail("");
+    setPhone("");
+    setLeadTimeDays("2");
+    setMinimumOrderQty("10");
+    setUnit("kg");
+    setStatus("Active");
+    setShowAdd((prev) => (prev && !editingId ? false : true));
+  };
+
+  const openEditSupplier = (sup: DashboardWorkspaceData["suppliers"][number]) => {
+    setEditingId(sup.id);
+    setVendorName(sup.vendorName);
+    setCategory(sup.category);
+    setContactPerson(sup.contactPerson);
+    setEmail(sup.email);
+    setPhone(sup.phone);
+    setLeadTimeDays(String(sup.leadTimeDays));
+    setMinimumOrderQty(String(sup.minimumOrderQty));
+    setUnit(sup.unit);
+    setStatus(sup.status);
+    setShowAdd(true);
+    setFeedback(null);
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
       const res = await upsertSupplierAction({
+        id: editingId ?? undefined,
         vendorName,
         category,
         contactPerson,
@@ -47,15 +93,28 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
         status,
       });
       if (!res.ok) {
-        setFeedback(res.error ?? "Failed to add supplier.");
+        setFeedback(res.error ?? "Failed to save supplier.");
         return;
       }
       setShowAdd(false);
+      setEditingId(null);
       setVendorName("");
       setContactPerson("");
       setEmail("");
       setPhone("");
-      setFeedback("Supplier saved to directory.");
+      setFeedback(editingId ? "Supplier updated." : "Supplier saved to directory.");
+      router.refresh();
+    });
+  };
+
+  const handleDelete = (id: string, name: string) => {
+    if (!window.confirm(`Delete supplier ${name}? Suppliers linked to POs cannot be removed.`)) {
+      return;
+    }
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteSupplierAction(id);
+      setFeedback(res.ok ? "Supplier deleted." : res.error ?? "Delete blocked.");
       router.refresh();
     });
   };
@@ -78,15 +137,26 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
           </span>
         </div>
 
-        {canManage && (
-          <button
-            type="button"
-            className="mode-toggle-btn"
-            onClick={() => setShowAdd((prev) => !prev)}
-          >
-            {showAdd ? "Cancel" : "+ New Supplier"}
-          </button>
-        )}
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search vendor or contact..."
+            aria-label="Search suppliers"
+            style={{ width: "185px" }}
+          />
+          {canManage && (
+            <button
+              type="button"
+              className="mode-toggle-btn"
+              onClick={openNewSupplier}
+            >
+              {showAdd && !editingId ? "Cancel" : "+ New Supplier"}
+            </button>
+          )}
+        </div>
       </div>
 
       {(feedback || showAdd) && (
@@ -121,7 +191,21 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
                 </div>
               </div>
               <div className="inline-crud-actions">
-                <button type="submit" className="modal-primary-btn" disabled={isPending}>Save Supplier</button>
+                {editingId && (
+                  <button
+                    type="button"
+                    className="btn-cancel"
+                    onClick={() => {
+                      setEditingId(null);
+                      setShowAdd(false);
+                    }}
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+                <button type="submit" className="modal-primary-btn" disabled={isPending}>
+                  {editingId ? "Update Supplier" : "Save Supplier"}
+                </button>
               </div>
             </form>
           )}
@@ -129,7 +213,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
       )}
 
       <div className="suppliers-grid">
-        {workspace.suppliers.map((sup) => (
+        {filteredSuppliers.map((sup) => {
+          const vendorPos = workspace.purchaseOrders.filter((po) => po.supplierId === sup.id);
+          const completedVendorPos = vendorPos.filter((po) => po.status === "Completed").length;
+          return (
           <div key={sup.id} className="supplier-card">
             <div className="supplier-card-header">
               <div>
@@ -138,9 +225,31 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
                   {sup.category}
                 </span>
               </div>
-              <span className={`status-pill ${sup.status === "Preferred" ? "status-instock" : "status-preferred"}`}>
-                {sup.status}
-              </span>
+              <div className="row-actions-wrap">
+                <span className={`status-pill ${sup.status === "Preferred" ? "status-instock" : "status-preferred"}`}>
+                  {sup.status}
+                </span>
+                {canManage && (
+                  <>
+                    <button
+                      type="button"
+                      className="mini-action-btn"
+                      disabled={isPending}
+                      onClick={() => openEditSupplier(sup)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-action-btn"
+                      disabled={isPending}
+                      onClick={() => handleDelete(sup.id, sup.vendorName)}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="supplier-specs-grid">
@@ -157,9 +266,9 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
                 </div>
               </div>
               <div>
-                <span className="pricing-metric-label">Reliability</span>
+                <span className="pricing-metric-label">PO Fulfillment</span>
                 <div className="pricing-metric-val" style={{ color: "var(--semantic-emerald)" }}>
-                  {sup.reliabilityScore}%
+                  {vendorPos.length > 0 ? `${completedVendorPos}/${vendorPos.length} POs` : "No POs Yet"}
                 </div>
               </div>
             </div>
@@ -169,7 +278,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
               <div><strong>Email / Phone:</strong> {sup.email} &bull; {sup.phone}</div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

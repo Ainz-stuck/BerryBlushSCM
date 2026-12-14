@@ -28,9 +28,9 @@ assert.throws(() => requireEmail("not-an-email"));
 assert.equal(assertEnum("Fulfilled", ["New", "Fulfilled"], "Status"), "Fulfilled");
 assert.throws(() => assertEnum("Invalid", ["New", "Fulfilled"], "Status"));
 
-// Security invariant: no hardcoded demo passwords in client/UI bundles
+// Security & anti-mock invariants across UI bundles
 const uiRoots = ["app", "components"];
-const badPattern = /demoPassword|password123|SEED_USER_PASSWORD/i;
+const badPattern = /demoPassword|password123|SEED_USER_PASSWORD|SPARKLINE_PATHS|WIREFRAME_KPI_CARDS/i;
 for (const dir of uiRoots) {
   const walk = (p) => {
     for (const entry of fs.readdirSync(p, { withFileTypes: true })) {
@@ -41,7 +41,7 @@ for (const dir of uiRoots) {
         assert.equal(
           badPattern.test(src),
           false,
-          `Hardcoded demo credential token found in ${full}`
+          `Forbidden credential or mock token found in ${full}`
         );
       }
     }
@@ -49,12 +49,17 @@ for (const dir of uiRoots) {
   walk(path.resolve(process.cwd(), dir));
 }
 
-// Security invariant: latest SQL migration enforces inactive-user and forecast auth guards
-const latestMigration = fs.readFileSync(
+// Security invariants in SQL migrations
+const m0003 = fs.readFileSync(
   path.resolve(process.cwd(), "supabase/migrations/0003_security_and_integrity_fixes.sql"),
   "utf8"
 );
-assert.match(latestMigration, /u\.status <> 'Inactive'/);
-assert.match(latestMigration, /IF NOT public\.is_internal_staff\(\)/);
+const m0004 = fs.readFileSync(
+  path.resolve(process.cwd(), "supabase/migrations/0004_seed_guard_and_login_audit.sql"),
+  "utf8"
+);
+assert.match(m0003, /u\.status <> 'Inactive'/);
+assert.match(m0004, /NOT v_is_admin_sql AND NOT public\.is_internal_staff\(\)/);
+assert.match(m0004, /CREATE OR REPLACE FUNCTION public\.touch_last_login/);
 
 console.log("SCM validation & security checks passed.");

@@ -5,13 +5,9 @@ import type { DemandForecastRow } from "@/types";
 
 interface ForecastTableProps {
   forecasts: DemandForecastRow[];
-  isSampleDataMode: boolean;
 }
 
-export const ForecastTable: React.FC<ForecastTableProps> = ({
-  forecasts,
-  isSampleDataMode,
-}) => {
+export const ForecastTable: React.FC<ForecastTableProps> = ({ forecasts }) => {
   const totalNext7d = forecasts.reduce(
     (sum, r) => sum + (r.adjusted7dUnits || r.next7dPredictedUnits),
     0
@@ -28,7 +24,7 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({
             </span>
           </div>
           <span className="editorial-tag-pill">
-            {isSampleDataMode ? `${totalNext7d} Units Horizon` : "Schema View"}
+            {totalNext7d} Units Horizon
           </span>
         </div>
 
@@ -57,14 +53,10 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({
                       </div>
                     </td>
                     <td className="metric-cell-value tabular-figure">
-                      {isSampleDataMode ? `${row.last7dUnits} units` : "--"}
+                      {row.last7dUnits} units
                     </td>
-                    <td
-                      className={`metric-cell-value tabular-figure ${isSampleDataMode ? "is-forecast-highlight" : ""}`}
-                    >
-                      {isSampleDataMode
-                        ? `${nextUnits} units${hasPromo ? "*" : ""}`
-                        : "--"}
+                    <td className="metric-cell-value tabular-figure is-forecast-highlight">
+                      {`${nextUnits} units${hasPromo ? "*" : ""}`}
                     </td>
                   </tr>
                 );
@@ -85,9 +77,7 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({
             </span>
           </div>
           <span className="footnote-data-status">
-            {isSampleDataMode
-              ? "Live PostgreSQL Query (* promo override active)"
-              : "Wireframe Schema Preview"}
+            Live PostgreSQL Query (* promo override active)
           </span>
         </div>
       </div>

@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DashboardWorkspaceData } from "@/types";
 import {
+  deleteProductAction,
   deleteRecipeItemAction,
   upsertProductAction,
   upsertRecipeItemAction,
@@ -17,6 +18,8 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [mode, setMode] = useState<"none" | "product" | "recipe">("none");
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [sku, setSku] = useState("");
@@ -35,11 +38,45 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
     workspace.currentUser.role
   );
 
+  const q = searchQuery.trim().toLowerCase();
+  const filteredRecipes = workspace.recipes.filter((g) => {
+    if (!q) return true;
+    return (
+      g.product.name.toLowerCase().includes(q) ||
+      g.product.sku.toLowerCase().includes(q) ||
+      g.items.some((i) => i.materialName.toLowerCase().includes(q))
+    );
+  });
+
+  const openNewProduct = () => {
+    setEditingProductId(null);
+    setSku("");
+    setName("");
+    setVariant("12oz Transparent Cup");
+    setCupSize("12oz");
+    setCategoryTag("Seasonal Cup");
+    setUnitPrice("135");
+    setMode((m) => (m === "product" && !editingProductId ? "none" : "product"));
+  };
+
+  const openEditProduct = (p: DashboardWorkspaceData["products"][number]) => {
+    setEditingProductId(p.id);
+    setSku(p.sku);
+    setName(p.name);
+    setVariant(p.variant);
+    setCupSize(p.cupSize);
+    setCategoryTag(p.categoryTag);
+    setUnitPrice(String(p.unitPrice));
+    setMode("product");
+    setFeedback(null);
+  };
+
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
       const res = await upsertProductAction({
+        id: editingProductId ?? undefined,
         sku,
         name,
         variant,
@@ -48,13 +85,26 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
         unitPrice: Number(unitPrice),
       });
       if (!res.ok) {
-        setFeedback(res.error ?? "Failed to create product.");
+        setFeedback(res.error ?? "Failed to save product.");
         return;
       }
       setMode("none");
+      setEditingProductId(null);
       setSku("");
       setName("");
-      setFeedback("Product saved.");
+      setFeedback(editingProductId ? "Product updated." : "Product saved.");
+      router.refresh();
+    });
+  };
+
+  const handleDeleteProduct = (id: string, prodName: string) => {
+    if (!window.confirm(`Delete product ${prodName}? Products linked to orders cannot be removed.`)) {
+      return;
+    }
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteProductAction(id);
+      setFeedback(res.ok ? "Product deleted." : res.error ?? "Delete failed.");
       router.refresh();
     });
   };
@@ -107,24 +157,35 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
           </span>
         </div>
 
-        {canManage && (
-          <div className="module-header-actions">
-            <button
-              type="button"
-              className="btn-cancel"
-              onClick={() => setMode((m) => (m === "recipe" ? "none" : "recipe"))}
-            >
-              {mode === "recipe" ? "Close" : "+ Map Recipe Material"}
-            </button>
-            <button
-              type="button"
-              className="mode-toggle-btn"
-              onClick={() => setMode((m) => (m === "product" ? "none" : "product"))}
-            >
-              {mode === "product" ? "Cancel" : "+ New Product"}
-            </button>
-          </div>
-        )}
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search product or material..."
+            aria-label="Search products and recipes"
+            style={{ width: "190px" }}
+          />
+          {canManage && (
+            <>
+              <button
+                type="button"
+                className="btn-cancel"
+                onClick={() => setMode((m) => (m === "recipe" ? "none" : "recipe"))}
+              >
+                {mode === "recipe" ? "Close" : "+ Map Recipe Material"}
+              </button>
+              <button
+                type="button"
+                className="mode-toggle-btn"
+                onClick={openNewProduct}
+              >
+                {mode === "product" && !editingProductId ? "Cancel" : "+ New Product"}
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {(feedback || mode !== "none") && (
@@ -142,7 +203,21 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
                 <div className="auth-field"><label htmlFor="p-price">Unit Price (&#8369;)</label><input id="p-price" type="number" min={0} step="0.01" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} required /></div>
               </div>
               <div className="inline-crud-actions">
-                <button type="submit" className="modal-primary-btn" disabled={isPending}>Save Product</button>
+                {editingProductId && (
+                  <button
+                    type="button"
+                    className="btn-cancel"
+                    onClick={() => {
+                      setEditingProductId(null);
+                      setMode("none");
+                    }}
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+                <button type="submit" className="modal-primary-btn" disabled={isPending}>
+                  {editingProductId ? "Update Product" : "Save Product"}
+                </button>
               </div>
             </form>
           )}
@@ -184,7 +259,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
       )}
 
       <div className="recipes-grid">
-        {workspace.recipes.map((group) => (
+        {filteredRecipes.map((group) => (
           <div key={group.product.id} className="recipe-bom-card">
             <div className="recipe-card-top">
               <div>
@@ -193,7 +268,29 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
                   {group.product.sku} &bull; {group.product.variant}
                 </span>
               </div>
-              <span className="status-pill status-instock">{group.marginPercent}% Margin</span>
+              <div className="row-actions-wrap">
+                <span className="status-pill status-instock">{group.marginPercent}% Margin</span>
+                {canManage && (
+                  <>
+                    <button
+                      type="button"
+                      className="mini-action-btn"
+                      disabled={isPending}
+                      onClick={() => openEditProduct(group.product)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-action-btn"
+                      disabled={isPending}
+                      onClick={() => handleDeleteProduct(group.product.id, group.product.name)}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             <div className="recipe-pricing-strip">

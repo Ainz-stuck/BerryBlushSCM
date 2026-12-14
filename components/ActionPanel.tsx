@@ -63,7 +63,7 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({
       previewTitle: `Supplier Lead Time Check (${lateSuppliers.length} Risk Flags)`,
       operationalDetail:
         lateSuppliers.length > 0
-          ? `${lateSuppliers.length} shortage item(s) come from vendors with >= 3 day lead times and require early PO release.`
+          ? `${lateSuppliers.length} shortage item(s) come from vendors whose lead time exceeds remaining days of stock cover and require early PO release.`
           : "All vendor delivery lead times match current replenishment schedules.",
       keyCheckpoints: workspace.suppliers.map(
         (s) => `${s.vendorName} (${s.category}): ${s.leadTimeDays}d lead time, MOQ ${s.minimumOrderQty} ${s.unit}`
