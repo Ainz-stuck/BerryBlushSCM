@@ -64,7 +64,7 @@ export const ROLE_ALLOWED_VIEWS: Record<StaffRoleType, string[]> = {
     "recipes",
   ],
   Supplier: ["purchaseOrders", "suppliers"],
-  Customer: ["orders", "recipes"],
+  Customer: ["orders"],
 };
 
 interface WorkflowGroup {

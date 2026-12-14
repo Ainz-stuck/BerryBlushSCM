@@ -16,26 +16,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ workspace }) => {
       ? rankedProducts.reduce((sum, p) => sum + p.last7dUnits, 0) / rankedProducts.length
       : 0;
   const slowMaterials = workspace.materials.filter((m) => m.isSlowMoving);
-  const spoilageLogs = workspace.stockMovements.filter(
-    (sm) => sm.movementType === "SPOILAGE"
-  );
-  const spoilageUnits = spoilageLogs.reduce(
-    (sum, s) => sum + Math.abs(s.qtyDelta),
-    0
-  );
-  const stockoutOrders = workspace.orders.filter(
-    (o) => o.status === "Pending Stock"
-  ).length;
-  const totalOrders = Math.max(1, workspace.orders.length);
-  const stockoutPct = ((stockoutOrders / totalOrders) * 100).toFixed(1);
-
-  const completedPos = workspace.purchaseOrders.filter(
-    (p) => p.status === "Completed"
-  ).length;
+  const {
+    totalOrders,
+    stockoutOrders,
+    totalPos,
+    completedPos,
+    spoilageLogs,
+    spoilageUnits,
+  } = workspace.reportTotals;
+  const stockoutPct = ((stockoutOrders / Math.max(1, totalOrders)) * 100).toFixed(1);
   const poCompletionPct =
-    workspace.purchaseOrders.length > 0
-      ? ((completedPos / workspace.purchaseOrders.length) * 100).toFixed(0)
-      : "0";
+    totalPos > 0 ? ((completedPos / totalPos) * 100).toFixed(0) : "0";
 
   return (
     <div className="module-view-card">
@@ -66,19 +57,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ workspace }) => {
           <div className="overview-stat-tile">
             <span className="overview-stat-label">Order Stockout Rate</span>
             <span className="overview-stat-value">{stockoutPct}%</span>
-            <span className="overview-stat-sub">{stockoutOrders} Pending Stock / {workspace.orders.length} orders</span>
+            <span className="overview-stat-sub">{stockoutOrders} Pending Stock / {totalOrders} orders</span>
           </div>
 
           <div className="overview-stat-tile">
             <span className="overview-stat-label">Logged Spoilage Events</span>
-            <span className="overview-stat-value">{spoilageLogs.length} Logs</span>
+            <span className="overview-stat-value">{spoilageLogs} Logs</span>
             <span className="overview-stat-sub">{spoilageUnits.toFixed(2)} units written off in audit</span>
           </div>
 
           <div className="overview-stat-tile">
             <span className="overview-stat-label">PO Fulfilled Rate</span>
             <span className="overview-stat-value">{poCompletionPct}%</span>
-            <span className="overview-stat-sub">{completedPos} of {workspace.purchaseOrders.length} POs completed</span>
+            <span className="overview-stat-sub">{completedPos} of {totalPos} POs completed</span>
           </div>
         </div>
 

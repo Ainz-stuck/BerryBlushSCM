@@ -26,11 +26,9 @@ export async function loadDashboardWorkspace(
   const isStaff = INTERNAL_STAFF_ROLES.includes(currentUser.role);
   const isCustomer = currentUser.role === "Customer";
   const isSupplier = currentUser.role === "Supplier";
-  const manilaFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
-  const horizonEndStr = manilaFmt.format(new Date(Date.now() + 7 * 86400000));
-  const finishedForecastCutoffStr = manilaFmt.format(
-    new Date(Date.now() - 7 * 86400000)
-  );
+  const horizonEndStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+  }).format(new Date(Date.now() + 7 * 86400000));
 
   const [
     productsRes,
@@ -43,6 +41,8 @@ export async function loadDashboardWorkspace(
     movementsRes,
     promotionsRes,
     forecastsRes,
+    accuracyRes,
+    reportTotalsRes,
     usersRes,
     rolesRes,
   ] = await Promise.all([
@@ -52,7 +52,7 @@ export async function loadDashboardWorkspace(
     !isCustomer
       ? supabase.from("materials").select("*, suppliers(vendor_name)").order("sku")
       : Promise.resolve({ data: [], error: null }),
-    !isSupplier
+    isStaff
       ? supabase
           .from("recipes")
           .select("id, product_id, material_id, qty_per_cup, notes, materials(name, unit, unit_cost)")
@@ -97,8 +97,14 @@ export async function loadDashboardWorkspace(
           .from("demand_forecasts")
           .select("*")
           .order("forecast_date", { ascending: false })
-          .limit(80)
+          .limit(20)
       : Promise.resolve({ data: [], error: null }),
+    isStaff
+      ? supabase.rpc("get_forecast_accuracy")
+      : Promise.resolve({ data: [], error: null }),
+    isStaff
+      ? supabase.rpc("get_report_totals")
+      : Promise.resolve({ data: null, error: null }),
     isStaff
       ? supabase
           .from("users")
@@ -119,6 +125,8 @@ export async function loadDashboardWorkspace(
     movementsRes.error,
     promotionsRes.error,
     forecastsRes.error,
+    accuracyRes.error,
+    reportTotalsRes.error,
     usersRes.error,
     rolesRes.error,
   ].find(Boolean);
@@ -349,29 +357,19 @@ export async function loadDashboardWorkspace(
       ? "Verified 7-Day Window"
       : "Provisional / Low Confidence";
 
-  // Finished 7-day forecast accuracy (only snapshots whose 7-day horizon has completed)
-  const productNameById = new Map(products.map((p) => [p.id, p.name]));
-  const fulfilledOrdersWithDate = orders
-    .filter((o) => o.status === "Fulfilled")
-    .map((o) => ({
-      dateStr: manilaFmt.format(new Date(o.fulfilledAt ?? o.createdAt)),
-      items: o.items,
-    }));
-
-  const finishedSnapshotRows = (forecastsRes.data ?? []).filter(
-    (row) => row.forecast_date <= finishedForecastCutoffStr
-  );
-  const forecastAccuracy: ForecastAccuracyRow[] = finishedSnapshotRows.map((row) => {
-    const startMs = Date.parse(`${row.forecast_date}T00:00:00Z`);
-    const periodEndDate = new Date(startMs + 6 * 86400000).toISOString().slice(0, 10);
-    const predictedUnits = Number(row.adjusted_7d_units || row.next_7d_predicted_units || 0);
-    let actualUnits = 0;
-    for (const ord of fulfilledOrdersWithDate) {
-      if (ord.dateStr < row.forecast_date || ord.dateStr > periodEndDate) continue;
-      for (const item of ord.items) {
-        if (item.productId === row.product_id) actualUnits += item.quantity;
-      }
-    }
+  // Uncapped finished 7-day forecast accuracy [forecast_date + 1 .. forecast_date + 7] from Postgres
+  const forecastAccuracy: ForecastAccuracyRow[] = (
+    (accuracyRes.data ?? []) as {
+      period_start: string;
+      period_end: string;
+      product_id: string;
+      product_name: string;
+      predicted_units: number;
+      actual_units: number;
+    }[]
+  ).map((row) => {
+    const predictedUnits = Number(row.predicted_units ?? 0);
+    const actualUnits = Number(row.actual_units ?? 0);
     const varianceUnits = actualUnits - predictedUnits;
     const accuracyPct =
       actualUnits > 0
@@ -382,16 +380,33 @@ export async function loadDashboardWorkspace(
         ? 100
         : null;
     return {
-      forecastDate: row.forecast_date,
-      periodEndDate,
+      forecastDate: row.period_start,
+      periodEndDate: row.period_end,
       productId: row.product_id,
-      productName: productNameById.get(row.product_id) ?? "Dessert Cup",
+      productName: row.product_name,
       predictedUnits,
       actualUnits,
       varianceUnits,
       accuracyPct,
     };
   });
+
+  const totalsRaw = (reportTotalsRes.data ?? {}) as {
+    total_orders?: number;
+    stockout_orders?: number;
+    total_pos?: number;
+    completed_pos?: number;
+    spoilage_logs?: number;
+    spoilage_units?: number;
+  };
+  const reportTotals = {
+    totalOrders: Number(totalsRaw.total_orders ?? orders.length),
+    stockoutOrders: Number(totalsRaw.stockout_orders ?? 0),
+    totalPos: Number(totalsRaw.total_pos ?? purchaseOrders.length),
+    completedPos: Number(totalsRaw.completed_pos ?? 0),
+    spoilageLogs: Number(totalsRaw.spoilage_logs ?? 0),
+    spoilageUnits: Number(totalsRaw.spoilage_units ?? 0),
+  };
   const activePromoId = forecasts.find((f) => f.promoId)?.promoId ?? null;
   const activePromo = promotions.find((pr) => pr.id === activePromoId);
   const activePromoLabel = activePromo
@@ -501,6 +516,7 @@ export async function loadDashboardWorkspace(
     promotions,
     forecasts,
     forecastAccuracy,
+    reportTotals,
     materialGaps,
     users,
     roles,

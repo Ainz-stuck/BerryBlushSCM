@@ -45,6 +45,7 @@ All seeded accounts share the password you passed to `SEED_USER_PASSWORD` when r
 
 ```bash
 node --experimental-strip-types scripts/verify-scm.mjs
+node scripts/verify-db-rpc.mjs
 npx tsc --noEmit
 npm run lint
 npm run build

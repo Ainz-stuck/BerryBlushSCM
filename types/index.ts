@@ -244,6 +244,15 @@ export interface ForecastAccuracyRow {
   accuracyPct: number | null;
 }
 
+export interface ReportTotals {
+  totalOrders: number;
+  stockoutOrders: number;
+  totalPos: number;
+  completedPos: number;
+  spoilageLogs: number;
+  spoilageUnits: number;
+}
+
 export interface MaterialGapRow {
   materialId: string;
   materialName: string;
@@ -296,6 +305,7 @@ export interface DashboardWorkspaceData {
   promotions: PromotionRecord[];
   forecasts: DemandForecastRow[];
   forecastAccuracy: ForecastAccuracyRow[];
+  reportTotals: ReportTotals;
   materialGaps: MaterialGapRow[];
   users: StaffUserRecord[];
   roles: RoleOption[];
