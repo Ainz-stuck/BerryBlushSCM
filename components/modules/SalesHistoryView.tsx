@@ -11,13 +11,20 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
   workspace,
 }) => {
   const [selectedChannel, setSelectedChannel] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const validCompleted = workspace.orders.filter((o) => o.status === "Fulfilled");
 
-  const filteredSales =
-    selectedChannel === "All"
-      ? validCompleted
-      : validCompleted.filter((s) => s.channel === selectedChannel);
+  const q = searchQuery.trim().toLowerCase();
+  const filteredSales = validCompleted.filter((s) => {
+    if (selectedChannel !== "All" && s.channel !== selectedChannel) return false;
+    if (!q) return true;
+    return (
+      s.orderCode.toLowerCase().includes(q) ||
+      s.customerName.toLowerCase().includes(q) ||
+      s.items.some((i) => i.productName.toLowerCase().includes(q))
+    );
+  });
 
   const totalUnits = filteredSales.reduce(
     (acc, o) => acc + o.items.reduce((sum, i) => sum + i.quantity, 0),
@@ -41,7 +48,16 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
           </span>
         </div>
 
-        <div className="module-header-actions">
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            type="search"
+            className="module-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search order, customer, product..."
+            aria-label="Search completed sales"
+            style={{ width: "200px" }}
+          />
           <select
             id="sales-channel-filter"
             name="salesChannelFilter"

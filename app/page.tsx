@@ -11,7 +11,7 @@ async function AuthenticatedWorkspace() {
   }
 
   const workspace = await loadDashboardWorkspace(user);
-  return <DashboardClient workspace={workspace} />;
+  return <DashboardClient key={user.id} workspace={workspace} />;
 }
 
 export default function SupplyChainDashboardPage() {

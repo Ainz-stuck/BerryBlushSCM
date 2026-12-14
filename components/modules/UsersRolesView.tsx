@@ -16,6 +16,7 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
   const [isPending, startTransition] = useTransition();
   const [editing, setEditing] = useState<StaffUserRecord | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [roleGroupFilter, setRoleGroupFilter] = useState<"All" | "Staff" | "Supplier" | "Customer">("All");
   const [roleId, setRoleId] = useState<number>(1);
   const [supplierId, setSupplierId] = useState<string>("");
   const [department, setDepartment] = useState<string>("");
@@ -25,6 +26,9 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
   const isAdmin = workspace.currentUser.role === "Administrator";
   const q = searchQuery.trim().toLowerCase();
   const filteredUsers = workspace.users.filter((u) => {
+    if (roleGroupFilter === "Customer" && u.role !== "Customer") return false;
+    if (roleGroupFilter === "Supplier" && u.role !== "Supplier") return false;
+    if (roleGroupFilter === "Staff" && (u.role === "Customer" || u.role === "Supplier")) return false;
     if (!q) return true;
     return (
       u.fullName.toLowerCase().includes(q) ||
@@ -82,7 +86,7 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
             Authenticated staff, supplier, and customer profiles enforced by PostgreSQL RLS
           </span>
         </div>
-        <div className="module-header-actions">
+        <div className="module-header-actions" style={{ flexWrap: "wrap" }}>
           <input
             type="search"
             className="module-search-input"
@@ -90,8 +94,22 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search user, role, or email..."
             aria-label="Search users"
-            style={{ width: "200px" }}
+            style={{ width: "190px" }}
           />
+          <select
+            className="module-search-input"
+            value={roleGroupFilter}
+            onChange={(e) =>
+              setRoleGroupFilter(e.target.value as "All" | "Staff" | "Supplier" | "Customer")
+            }
+            aria-label="Filter accounts by role group"
+            style={{ width: "145px" }}
+          >
+            <option value="All">All Accounts</option>
+            <option value="Staff">Internal Staff</option>
+            <option value="Supplier">Suppliers</option>
+            <option value="Customer">Customers</option>
+          </select>
         </div>
       </div>
 
@@ -168,6 +186,11 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
                       <span className={`status-pill ${user.status === "Inactive" ? "status-critical" : "status-instock"}`}>
                         {user.status}
                       </span>
+                      <div style={{ fontSize: "10.5px", color: "var(--ink-muted)", marginTop: "3px" }}>
+                        {user.lastLoginAt
+                          ? `Last login: ${new Date(user.lastLoginAt).toLocaleString()}`
+                          : "No login yet"}
+                      </div>
                     </td>
                     <td style={{ fontSize: "12px", color: "var(--ink-secondary)" }}>{user.permissionsScope}</td>
                     {isAdmin && (

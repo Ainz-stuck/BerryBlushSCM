@@ -33,6 +33,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
 
   const allowedViews = ROLE_ALLOWED_VIEWS[workspace.currentUser.role] ?? ["orders"];
   const [activeViewId, setActiveViewId] = useState<string>(defaultTab);
+  const effectiveViewId = allowedViews.includes(activeViewId) ? activeViewId : defaultTab;
   const handleSelectView = (viewId: string) => {
     if (allowedViews.includes(viewId)) {
       setActiveViewId(viewId);
@@ -134,7 +135,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
 
       <div className="app-main-layout">
         <Sidebar
-          activeViewId={activeViewId}
+          activeViewId={effectiveViewId}
           userRole={workspace.currentUser.role}
           onSelectView={handleSelectView}
           isOpenMobile={isMobileSidebarOpen}
@@ -142,7 +143,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
         />
 
         <main className="main-content-area" id="main-content">
-          {activeViewId === "forecast" &&
+          {effectiveViewId === "forecast" &&
           workspace.currentUser.role !== "Customer" &&
           workspace.currentUser.role !== "Supplier" ? (
             <>
@@ -171,7 +172,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
           ) : (
             <div className="animate-entry">
               <ModuleDispatcher
-                activeViewId={activeViewId}
+                activeViewId={effectiveViewId}
                 workspace={workspace}
                 onReturnToForecast={() => handleSelectView("forecast")}
               />

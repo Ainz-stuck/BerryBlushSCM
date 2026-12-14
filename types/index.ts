@@ -125,7 +125,6 @@ export interface SupplierRecord {
   leadTimeDays: number;
   minimumOrderQty: number;
   unit: string;
-  reliabilityScore: number;
   status: "Preferred" | "Active" | "Backup";
 }
 

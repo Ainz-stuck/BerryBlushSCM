@@ -131,7 +131,6 @@ export async function loadDashboardWorkspace(
     leadTimeDays: Number(s.lead_time_days),
     minimumOrderQty: Number(s.minimum_order_qty),
     unit: s.unit,
-    reliabilityScore: Number(s.reliability_score),
     status: s.status,
   }));
 

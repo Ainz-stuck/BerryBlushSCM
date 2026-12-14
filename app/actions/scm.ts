@@ -456,20 +456,24 @@ export async function createPurchaseOrderAction(input: {
       throw new Error("Add at least one material line to the purchase order.");
     }
 
-    const cleanItems = input.items.map((item) => ({
-      materialId: requireText(item.materialId, "Material"),
-      orderedQty: requirePositiveNumber(item.orderedQty, "Order quantity"),
-    }));
+    const mergedQtyByMaterial = new Map<string, number>();
+    for (const item of input.items) {
+      const materialId = requireText(item.materialId, "Material");
+      const orderedQty = requirePositiveNumber(item.orderedQty, "Order quantity");
+      mergedQtyByMaterial.set(
+        materialId,
+        Number(((mergedQtyByMaterial.get(materialId) ?? 0) + orderedQty).toFixed(3))
+      );
+    }
 
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("create_purchase_order", {
       p_supplier_id: supplierId,
       p_expected_delivery: expectedDelivery,
       p_notes: input.notes?.trim() || null,
-      p_items: cleanItems.map((item) => ({
-        material_id: item.materialId,
-        ordered_qty: item.orderedQty,
-      })),
+      p_items: Array.from(mergedQtyByMaterial.entries()).map(
+        ([material_id, ordered_qty]) => ({ material_id, ordered_qty })
+      ),
     });
 
     if (error) throw new Error(error.message);
