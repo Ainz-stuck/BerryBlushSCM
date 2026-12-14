@@ -219,11 +219,18 @@ export async function upsertMaterialAction(input: {
       reorder_point: reorderPoint,
       max_capacity: maxCapacity,
       unit_cost: unitCost,
-      shelf_life_days: shelfLifeDays,
-      batch_number: input.batchNumber?.trim() || null,
       supplier_id: input.supplierId || null,
-      is_slow_moving: Boolean(input.isSlowMoving),
     };
+
+    if (input.shelfLifeDays !== undefined) {
+      payload.shelf_life_days = shelfLifeDays;
+    }
+    if (input.batchNumber !== undefined) {
+      payload.batch_number = input.batchNumber.trim() || null;
+    }
+    if (input.isSlowMoving !== undefined) {
+      payload.is_slow_moving = Boolean(input.isSlowMoving);
+    }
 
     if (input.id) {
       const { error } = await supabase
@@ -638,7 +645,7 @@ export async function applyForecastOverrideAction(
   promoId: string | null
 ): Promise<ActionResponse> {
   return runAction(async () => {
-    await requireRole(["Owner / Demand Planner", "Administrator"]);
+    await requireRole(["Owner / Demand Planner"]);
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("recompute_demand_forecasts", {
       p_promo_id: promoId || null,
@@ -657,21 +664,38 @@ export async function updateUserRoleAction(input: {
   status: string;
 }): Promise<ActionResponse> {
   return runAction(async () => {
-    await requireRole(["Administrator"]);
+    const admin = await requireRole(["Administrator"]);
+    const targetUserId = requireText(input.userId, "User ID");
+    const targetRoleId = requirePositiveInt(input.roleId, "Role");
+    const targetStatus = assertEnum(
+      input.status,
+      ["Active", "On Shift", "Away", "Inactive"] as const,
+      "Status"
+    );
     const supabase = await createClient();
+
+    if (targetUserId === admin.id) {
+      const { data: roleRow } = await supabase
+        .from("roles")
+        .select("name")
+        .eq("id", targetRoleId)
+        .maybeSingle();
+      if (targetStatus === "Inactive" || roleRow?.name !== "Administrator") {
+        throw new Error(
+          "Administrators cannot demote or deactivate their own account."
+        );
+      }
+    }
+
     const { error } = await supabase
       .from("users")
       .update({
-        role_id: requirePositiveInt(input.roleId, "Role"),
+        role_id: targetRoleId,
         supplier_id: input.supplierId || null,
         department: requireText(input.department, "Department"),
-        status: assertEnum(
-          input.status,
-          ["Active", "On Shift", "Away", "Inactive"] as const,
-          "Status"
-        ),
+        status: targetStatus,
       })
-      .eq("id", requireText(input.userId, "User ID"));
+      .eq("id", targetUserId);
     if (error) throw new Error(error.message);
   });
 }

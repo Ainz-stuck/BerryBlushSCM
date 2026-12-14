@@ -18,8 +18,7 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
   const [isPending, startTransition] = useTransition();
 
   const canApprovePromo =
-    workspace.currentUser.role === "Owner / Demand Planner" ||
-    workspace.currentUser.role === "Administrator";
+    workspace.currentUser.role === "Owner / Demand Planner";
 
   const isVerifiedWindow = workspace.operatingDaysCount >= 7;
 

@@ -63,6 +63,8 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
   const canManage = ["Owner / Demand Planner", "Administrator"].includes(
     workspace.currentUser.role
   );
+  const canApplyOverride =
+    workspace.currentUser.role === "Owner / Demand Planner";
 
   const q = searchQuery.trim().toLowerCase();
   const filteredPromotions = workspace.promotions.filter((p) => {
@@ -154,26 +156,24 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
             aria-label="Search promotions"
             style={{ width: "170px" }}
           />
+          {canApplyOverride && workspace.activePromoId && (
+            <button
+              type="button"
+              className="btn-cancel"
+              disabled={isPending}
+              onClick={() => handleApplyToForecast(null)}
+            >
+              Reset Baseline (1.00x)
+            </button>
+          )}
           {canManage && (
-            <>
-              {workspace.activePromoId && (
-                <button
-                  type="button"
-                  className="btn-cancel"
-                  disabled={isPending}
-                  onClick={() => handleApplyToForecast(null)}
-                >
-                  Reset Baseline (1.00x)
-                </button>
-              )}
-              <button
-                type="button"
-                className="mode-toggle-btn"
-                onClick={toggleAddForm}
-              >
-                {showAdd && !editingId ? "Cancel" : "+ Add Event"}
-              </button>
-            </>
+            <button
+              type="button"
+              className="mode-toggle-btn"
+              onClick={toggleAddForm}
+            >
+              {showAdd && !editingId ? "Cancel" : "+ Add Event"}
+            </button>
           )}
         </div>
       </div>
@@ -255,9 +255,9 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
               <div className="module-item-stats">
                 <div className="pricing-metric-label">Surge Multiplier</div>
                 <div className="module-item-surge-val">{promo.surgeMultiplier.toFixed(2)}x</div>
-                {canManage && (
+                {(canManage || canApplyOverride) && (
                   <div className="row-actions-wrap" style={{ marginTop: "6px", justifyContent: "flex-end" }}>
-                    {!isApplied && (
+                    {canApplyOverride && !isApplied && (
                       <button
                         type="button"
                         disabled={isPending}
@@ -267,22 +267,26 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
                         Apply
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      className="mini-action-btn"
-                      onClick={() => openEditPromo(promo)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      className="mini-action-btn"
-                      onClick={() => handleDeletePromo(promo.id, promo.eventName)}
-                    >
-                      Delete
-                    </button>
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          className="mini-action-btn"
+                          onClick={() => openEditPromo(promo)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          className="mini-action-btn"
+                          onClick={() => handleDeletePromo(promo.id, promo.eventName)}
+                        >
+                          Delete
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

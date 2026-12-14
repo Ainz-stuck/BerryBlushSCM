@@ -58,8 +58,13 @@ const m0004 = fs.readFileSync(
   path.resolve(process.cwd(), "supabase/migrations/0004_seed_guard_and_login_audit.sql"),
   "utf8"
 );
+const m0006 = fs.readFileSync(
+  path.resolve(process.cwd(), "supabase/migrations/0006_midterm_compliance_hardening.sql"),
+  "utf8"
+);
 assert.match(m0003, /u\.status <> 'Inactive'/);
-assert.match(m0004, /NOT v_is_admin_sql AND NOT public\.is_internal_staff\(\)/);
 assert.match(m0004, /CREATE OR REPLACE FUNCTION public\.touch_last_login/);
+assert.match(m0006, /IF v_role <> 'Owner \/ Demand Planner'/);
+assert.match(m0006, /have no recipe BOM configured/);
 
 console.log("SCM validation & security checks passed.");

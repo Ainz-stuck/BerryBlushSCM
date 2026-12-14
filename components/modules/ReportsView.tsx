@@ -167,6 +167,63 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ workspace }) => {
             </table>
           </div>
         </div>
+
+        {/* Forecast Accuracy: Predicted vs. Actual Finished 7-Day Periods */}
+        <div className="forecast-table-card">
+          <div className="panel-header-bar">
+            <div className="panel-header-titles">
+              <h3 className="panel-title" style={{ fontSize: "18px" }}>
+                Forecast Accuracy (Predicted vs. Actual Finished Periods)
+              </h3>
+              <span className="panel-subtitle">
+                Compares past 7-day forecast snapshots against actual fulfilled orders once each 7-day window completes
+              </span>
+            </div>
+            <span className={`status-pill ${workspace.forecastAccuracy.length > 0 ? "status-instock" : "status-reorder"}`}>
+              {workspace.forecastAccuracy.length > 0
+                ? `${workspace.forecastAccuracy.length} Finished Records`
+                : "Insufficient History"}
+            </span>
+          </div>
+          <div className="table-wrapper">
+            <table className="forecast-table" aria-label="Forecast Accuracy Report">
+              <thead>
+                <tr>
+                  <th>7-Day Horizon</th>
+                  <th>Product</th>
+                  <th className="col-metric">Predicted</th>
+                  <th className="col-metric">Actual Fulfilled</th>
+                  <th className="col-metric">Variance</th>
+                  <th className="col-metric">Accuracy</th>
+                </tr>
+              </thead>
+              <tbody>
+                {workspace.forecastAccuracy.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: "center", color: "var(--ink-muted)", padding: "18px" }}>
+                      Insufficient finished forecast periods yet &mdash; accuracy populates automatically once a recorded 7-day forecast window completes.
+                    </td>
+                  </tr>
+                ) : (
+                  workspace.forecastAccuracy.map((row) => (
+                    <tr key={`${row.forecastDate}-${row.productId}`}>
+                      <td className="tabular-figure">{row.forecastDate} &ndash; {row.periodEndDate}</td>
+                      <td><strong>{row.productName}</strong></td>
+                      <td className="metric-cell-value tabular-figure">{row.predictedUnits}</td>
+                      <td className="metric-cell-value tabular-figure">{row.actualUnits}</td>
+                      <td className="metric-cell-value tabular-figure">
+                        {row.varianceUnits > 0 ? `+${row.varianceUnits}` : row.varianceUnits}
+                      </td>
+                      <td className="metric-cell-value tabular-figure">
+                        {row.accuracyPct === null ? "--" : `${row.accuracyPct}%`}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   );

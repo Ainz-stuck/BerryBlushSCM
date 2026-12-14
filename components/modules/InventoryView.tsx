@@ -32,6 +32,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
   const [maxCapacity, setMaxCapacity] = useState("50");
   const [unitCost, setUnitCost] = useState("180");
   const [supplierId, setSupplierId] = useState<string>("");
+  const [shelfLifeDays, setShelfLifeDays] = useState<string>("");
+  const [batchNumber, setBatchNumber] = useState<string>("");
+  const [isSlowMoving, setIsSlowMoving] = useState<boolean>(false);
 
   // Adjustment Form State
   const [adjMatId, setAdjMatId] = useState(workspace.materials[0]?.id ?? "");
@@ -67,6 +70,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
     setMaxCapacity("50");
     setUnitCost("180");
     setSupplierId("");
+    setShelfLifeDays("");
+    setBatchNumber("");
+    setIsSlowMoving(false);
     setPanelMode((m) => (m === "material" && !editingId ? "none" : "material"));
   };
 
@@ -81,6 +87,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
     setMaxCapacity(String(item.maxCapacity));
     setUnitCost(String(item.unitCost));
     setSupplierId(item.supplierId ?? "");
+    setShelfLifeDays(item.shelfLifeDays ? String(item.shelfLifeDays) : "");
+    setBatchNumber(item.batchNumber ?? "");
+    setIsSlowMoving(item.isSlowMoving);
     setPanelMode("material");
     setFeedback(null);
   };
@@ -100,6 +109,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
         maxCapacity: Number(maxCapacity),
         unitCost: Number(unitCost),
         supplierId: supplierId || null,
+        shelfLifeDays: shelfLifeDays.trim() === "" ? null : Number(shelfLifeDays),
+        batchNumber,
+        isSlowMoving,
       });
       if (!res.ok) {
         setFeedback(res.error ?? "Failed to save material.");
@@ -268,6 +280,38 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
                   {workspace.suppliers.map((s) => (
                     <option key={s.id} value={s.id}>{s.vendorName}</option>
                   ))}
+                </select>
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-shelf">Shelf Life (Days)</label>
+                <input
+                  id="mat-shelf"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={shelfLifeDays}
+                  onChange={(e) => setShelfLifeDays(e.target.value)}
+                  placeholder="Optional"
+                />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-batch">Batch Lot #</label>
+                <input
+                  id="mat-batch"
+                  value={batchNumber}
+                  onChange={(e) => setBatchNumber(e.target.value)}
+                  placeholder="LOT-..."
+                />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="mat-slow">Velocity Flag</label>
+                <select
+                  id="mat-slow"
+                  value={isSlowMoving ? "slow" : "normal"}
+                  onChange={(e) => setIsSlowMoving(e.target.value === "slow")}
+                >
+                  <option value="normal">Standard Turnover</option>
+                  <option value="slow">Slow-Moving / Spoilage Risk</option>
                 </select>
               </div>
             </div>

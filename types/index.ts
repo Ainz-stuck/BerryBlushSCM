@@ -233,6 +233,17 @@ export interface DemandForecastRow {
   confidenceStatus: "Verified 7-Day Window" | "Provisional / Low Confidence";
 }
 
+export interface ForecastAccuracyRow {
+  forecastDate: string;
+  periodEndDate: string;
+  productId: string;
+  productName: string;
+  predictedUnits: number;
+  actualUnits: number;
+  varianceUnits: number;
+  accuracyPct: number | null;
+}
+
 export interface MaterialGapRow {
   materialId: string;
   materialName: string;
@@ -284,6 +295,7 @@ export interface DashboardWorkspaceData {
   stockMovements: StockMovementRecord[];
   promotions: PromotionRecord[];
   forecasts: DemandForecastRow[];
+  forecastAccuracy: ForecastAccuracyRow[];
   materialGaps: MaterialGapRow[];
   users: StaffUserRecord[];
   roles: RoleOption[];
