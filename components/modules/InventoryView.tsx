@@ -16,7 +16,7 @@ export const InventoryView: React.FC = () => {
       <div className="module-header-bar">
         <div className="module-header-titles">
           <h2 className="module-header-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="2.2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
               <path d="m7.5 4.27 9 5.15" />
               <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
               <path d="m3.3 7 8.7 5 8.7-5" />
@@ -31,6 +31,8 @@ export const InventoryView: React.FC = () => {
 
         <div className="module-header-actions">
           <select
+            id="inventory-category-filter"
+            name="inventoryCategoryFilter"
             className="module-search-input"
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}

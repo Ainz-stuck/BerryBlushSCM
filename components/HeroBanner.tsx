@@ -2,121 +2,115 @@
 
 import React, { useState } from "react";
 
-export const HeroBanner: React.FC = () => {
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+interface HeroBannerProps {
+  isSampleDataMode: boolean;
+  onSetSampleDataMode: (live: boolean) => void;
+}
+
+export const HeroBanner: React.FC<HeroBannerProps> = ({
+  isSampleDataMode,
+  onSetSampleDataMode,
+}) => {
+  const [isContextOpen, setIsContextOpen] = useState<boolean>(false);
 
   return (
     <section
-      className={`hero-banner-card ${isCollapsed ? "collapsed" : ""}`}
-      aria-label="System Overview & Supply Chain Context Banner"
+      className="workspace-intro-wrap"
+      aria-label="Workspace Header & Planning Context"
     >
-      <div className="hero-banner-top">
-        <div className="hero-titles-wrap">
-          <div className="hero-system-eyebrow">
+      <div className="workspace-intro-row">
+        <div className="workspace-intro-titles">
+          <div className="editorial-eyebrow-pill">
+            <span className="eyebrow-dot" aria-hidden="true" />
+            <span>Rolling 7-Day Supply Engine</span>
+          </div>
+          <h1 className="workspace-hero-h1">
+            Demand Forecast &amp; Supply Balance
+          </h1>
+          <p className="workspace-hero-sub">
+            Reconciling completed dessert cup sales against perishable dairy cream, graham crust, strawberry toppings, and cup packaging.
+          </p>
+        </div>
+
+        <div className="workspace-intro-controls">
+          {/* Segmented Model / Wireframe Switcher */}
+          <div
+            className="segmented-mode-control"
+            role="group"
+            aria-label="Dashboard Data Mode"
+          >
+            <button
+              type="button"
+              className={`segmented-btn ${isSampleDataMode ? "is-active" : ""}`}
+              onClick={() => onSetSampleDataMode(true)}
+            >
+              Live Model
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${!isSampleDataMode ? "is-active" : ""}`}
+              onClick={() => onSetSampleDataMode(false)}
+            >
+              Wireframe (--)
+            </button>
+          </div>
+
+          {/* Expandable Planning Context Drawer Toggle */}
+          <button
+            type="button"
+            className={`context-toggle-btn ${isContextOpen ? "is-open" : ""}`}
+            onClick={() => setIsContextOpen((prev) => !prev)}
+            aria-expanded={isContextOpen}
+          >
+            <span>Planning Context</span>
             <svg
               width="13"
               height="13"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.2"
-              aria-hidden="true"
-            >
-              <path d="M12 2v20" />
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-            </svg>
-            Primary System Function: Demand Forecasting
-          </div>
-
-          <h2 className="hero-main-title">
-            Inventory and Order Management System for Berry Blush Delight Cups
-          </h2>
-
-          <p className="hero-subtitle">
-            An E-Commerce Supply Chain Solution &mdash; Continuous Stockout Prevention &amp; Recipe Balancing
-          </p>
-        </div>
-
-        <div className="hero-top-controls">
-          <div className="hero-badge-tag" title="7-Day rolling sales average smoothing calculation">
-            <span className="hero-badge-dot" aria-hidden="true" />
-            <div>
-              <div className="hero-badge-text-title">Active SCM Model</div>
-              <div className="hero-badge-text-val">7-Day Moving Avg</div>
-            </div>
-          </div>
-
-          {/* Interactive Collapse/Expand Toggle Button */}
-          <button
-            type="button"
-            className="hero-collapse-btn"
-            onClick={() => setIsCollapsed((prev) => !prev)}
-            aria-expanded={!isCollapsed}
-            aria-label={isCollapsed ? "Expand supply chain problem & solution banner" : "Collapse context banner"}
-            title={isCollapsed ? "Expand details" : "Collapse details"}
-          >
-            <span className="collapse-btn-text">{isCollapsed ? "Expand Context" : "Collapse"}</span>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
+              strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
               style={{
-                transform: isCollapsed ? "rotate(180deg)" : "rotate(0deg)",
-                transition: "transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+                transform: isContextOpen ? "rotate(180deg)" : "rotate(0deg)",
+                transition: "transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)",
               }}
               aria-hidden="true"
             >
-              <polyline points="18 15 12 9 6 15"></polyline>
+              <polyline points="6 9 12 15 18 9" />
             </svg>
           </button>
         </div>
       </div>
 
-      {/* Collapsible Content Body */}
-      {!isCollapsed && (
-        <div className="hero-collapsible-body">
-          {/* Problem & Solution Narrative Split */}
-          <div className="hero-banner-grid">
-            <div className="hero-narrative-block">
-              <div className="hero-narrative-tag tag-problem">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
-                Supply Chain Objective
+      {isContextOpen && (
+        <div className="bezel-shell context-drawer-shell">
+          <div className="bezel-core context-drawer-core">
+            <div className="context-narrative-grid">
+              <div className="context-narrative-col">
+                <span className="context-col-label">Supply Chain Objective</span>
+                <p className="context-col-copy">
+                  Eliminates manual guesswork during peak sales, school events, and holidays to prevent stockouts of fast-moving dessert cups and overstock/spoilage of slow-moving perishable materials.
+                </p>
               </div>
-              <p className="hero-narrative-p">
-                Eliminates manual guesswork during peak sales, school events, and holidays to prevent frequent stockouts of fast-moving dessert cups and overstock/spoilage of slow-moving perishable materials.
-              </p>
+              <div className="context-narrative-col">
+                <span className="context-col-label">Integrated Decision Engine</span>
+                <p className="context-col-copy">
+                  Connects completed daily/weekly sales history, 7-day moving-average demand forecasts, promotional overrides, recipe-based ingredient conversions, and supplier lead times into one unified ledger.
+                </p>
+              </div>
             </div>
 
-            <div className="hero-narrative-block">
-              <div className="hero-narrative-tag tag-solution">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-                Integrated Decision Engine
+            <div className="context-bom-strip">
+              <span className="context-bom-label">Core Bill of Materials</span>
+              <div className="context-bom-pills">
+                <span className="editorial-tag-pill">Graham Crackers</span>
+                <span className="editorial-tag-pill">Creamy Filling</span>
+                <span className="editorial-tag-pill">Strawberry Toppings</span>
+                <span className="editorial-tag-pill">Transparent Cups (12oz / 16oz)</span>
               </div>
-              <p className="hero-narrative-p">
-                Connects completed daily/weekly sales history, 7-day moving-average demand forecasts, promotional overrides, recipe-based ingredient conversions, and supplier lead times into one unified planning view.
-              </p>
             </div>
-          </div>
-
-          {/* Dessert Concept Ingredient Tags */}
-          <div className="hero-ingredients-strip">
-            <span className="hero-ingredients-label">Tracked Bill of Materials (BOM):</span>
-            <span className="hero-ingredient-pill">Layered Graham Crackers</span>
-            <span className="hero-ingredient-pill">Creamy Filling</span>
-            <span className="hero-ingredient-pill">Strawberry Toppings</span>
-            <span className="hero-ingredient-pill">Transparent Cups (12oz / 16oz)</span>
           </div>
         </div>
       )}

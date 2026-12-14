@@ -7,6 +7,7 @@ interface HeaderProps {
   currentRole: StaffRoleType;
   onRoleChange: (role: StaffRoleType) => void;
   onToggleMobileSidebar: () => void;
+  isMobileSidebarOpen?: boolean;
 }
 
 export interface RoleDetail {
@@ -55,109 +56,86 @@ export const Header: React.FC<HeaderProps> = ({
   currentRole,
   onRoleChange,
   onToggleMobileSidebar,
+  isMobileSidebarOpen = false,
 }) => {
   const activeRoleInfo = ROLE_DETAILS[currentRole];
 
   return (
-    <header className="header-container" role="banner">
-      <div className="header-inner">
-        {/* Left: Mobile Toggle + Artisanal Brand Logo + Titles */}
+    <header className="fluid-island-wrap" role="banner">
+      <div className="fluid-island-bar">
+        {/* Left: Morphing Hamburger + Artisanal Brand Wordmark */}
         <div className="header-left">
           <button
             type="button"
-            className="mobile-menu-btn"
+            className={`mobile-menu-btn hamburger-morph ${isMobileSidebarOpen ? "is-open" : ""}`}
             onClick={onToggleMobileSidebar}
-            aria-label="Toggle navigation menu"
+            aria-expanded={isMobileSidebarOpen}
+            aria-label={isMobileSidebarOpen ? "Close navigation menu" : "Open navigation menu"}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
+            <span className="morph-bar bar-top" aria-hidden="true" />
+            <span className="morph-bar bar-mid" aria-hidden="true" />
+            <span className="morph-bar bar-bot" aria-hidden="true" />
           </button>
 
           <div className="brand-badge">
-            <div className="brand-logo-icon" title="Berry Blush Artisanal Layered Dessert Cup Mark">
-              {/* Bespoke 3-Tier Layered Dessert Cup Emblem */}
+            <div className="brand-logo-mark" title="Berry Blush Delight Cups">
               <svg
-                width="26"
-                height="26"
+                width="20"
+                height="20"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.8"
+                strokeWidth="1.35"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
               >
-                <path d="M19 6H5l1.4 13.2a2 2 0 0 0 2 1.8h7.2a2 2 0 0 0 2-1.8L19 6Z" fill="#FFF5F8" />
-                <path d="M4 6h16" strokeWidth="2" />
-                {/* Tier 1: Graham Crumb Crust */}
-                <path d="M8.2 18h7.6" stroke="#D97706" strokeWidth="2.5" strokeLinecap="round" />
-                {/* Tier 2: Chilled Dairy Sweet Cream */}
-                <path d="M7.4 13h9.2" stroke="#9F3455" strokeWidth="2" strokeDasharray="1.5 2" />
-                {/* Tier 3: Strawberry Compote Crown */}
-                <path d="M6.7 9h10.6" stroke="#C84B71" strokeWidth="2" />
-                <circle cx="12" cy="3.5" r="1.5" fill="#C84B71" stroke="none" />
+                <path d="M18 7H6l1.3 12.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L18 7Z" />
+                <path d="M4.5 7h15" />
+                <path d="M7.2 12h9.6" />
+                <path d="M8 16.5h8" />
+                <circle cx="12" cy="4" r="1.2" fill="currentColor" stroke="none" />
               </svg>
             </div>
             <div className="brand-titles">
-              <h1 className="brand-main-title">
-                <span className="brand-name-heavy">BERRY BLUSH</span>
-                <span className="brand-app-label">Supply Chain Planning Dashboard</span>
-                <span className="brand-pill brand-pill-desktop">Internal SCM</span>
-              </h1>
-              <p className="brand-subtitle">
-                Demand Planning &amp; Supply Balance &mdash; An E-Commerce Supply Chain Solution
-              </p>
+              <span className="brand-wordmark">Berry Blush</span>
+              <span className="brand-divider" aria-hidden="true" />
+              <span className="brand-app-label">Supply Planning</span>
             </div>
           </div>
         </div>
 
-        {/* Right: Operational Mode Indicator + Role-Based Access Switcher */}
+        {/* Right: Quiet Channel Status + Role Switcher */}
         <div className="header-right">
-          {/* Subtle Operational Mode Indicator */}
           <div
             className="channel-notice-pill"
-            title="Customer orders from social channels (Instagram / TikTok) and supplier updates are staff-encoded manually (no external POS or direct e-commerce API integration)."
+            title="Customer orders from Instagram, TikTok, and phone are staff-encoded manually (no external POS API)."
           >
-            <span className="notice-dot" aria-hidden="true"></span>
-            <span className="notice-text">Manual Social-Media Order Encoding</span>
+            <span className="notice-dot" aria-hidden="true" />
+            <span>Manual Social Encoding</span>
           </div>
 
-          {/* Interactive Role Switcher Card */}
           <div
-            className="role-switcher-card"
+            className="role-switcher-pill"
             title={`Active Role: ${currentRole} — ${activeRoleInfo.scope}`}
           >
-            <div className="role-avatar" aria-hidden="true">
+            <span className="role-avatar" aria-hidden="true">
               {currentRole.charAt(0)}
-            </div>
-            <div className="role-selector-wrap">
-              <span className="role-label-tiny">Internal Role</span>
-              <select
-                className="role-select"
-                value={currentRole}
-                onChange={(e) => onRoleChange(e.target.value as StaffRoleType)}
-                aria-label="Select Authorized Internal Role"
-              >
-                {ROLES.map((role) => (
-                  <option key={role} value={role} title={ROLE_DETAILS[role].scope}>
-                    {role}
-                  </option>
-                ))}
-              </select>
-            </div>
+            </span>
+            <select
+              id="staff-role-select"
+              name="staffRole"
+              className="role-select"
+              value={currentRole}
+              onChange={(e) => onRoleChange(e.target.value as StaffRoleType)}
+              aria-label="Select Authorized Internal Role"
+            >
+              {ROLES.map((role) => (
+                <option key={role} value={role} title={ROLE_DETAILS[role].scope}>
+                  {role}
+                </option>
+              ))}
+            </select>
             <span className="role-arrow" aria-hidden="true">
               <svg
                 width="12"
@@ -165,9 +143,11 @@ export const Header: React.FC<HeaderProps> = ({
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <polyline points="6 9 12 15 18 9"></polyline>
+                <polyline points="6 9 12 15 18 9" />
               </svg>
             </span>
           </div>

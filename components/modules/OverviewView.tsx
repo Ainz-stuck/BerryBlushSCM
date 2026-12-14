@@ -2,7 +2,6 @@
 
 import React from "react";
 import {
-  MOCK_SALES_HISTORY,
   MOCK_INVENTORY_ITEMS,
   MOCK_CUSTOMER_ORDERS,
 } from "@/data/mockData";
@@ -17,7 +16,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onGoToForecast }) =>
       <div className="module-header-bar">
         <div className="module-header-titles">
           <h2 className="module-header-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="2.2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="14" width="7" height="7" rx="1.5" />
@@ -53,7 +52,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onGoToForecast }) =>
 
           <div className="overview-stat-tile">
             <span className="overview-stat-label">Critical Stockout Alert</span>
-            <span className="overview-stat-value" style={{ color: "#DC2626" }}>180 Cups</span>
+            <span className="overview-stat-value" style={{ color: "var(--semantic-rose)" }}>180 Cups</span>
             <span className="overview-stat-sub">12oz Transparent Cups below reorder pt</span>
           </div>
 

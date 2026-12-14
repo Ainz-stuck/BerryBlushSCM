@@ -76,26 +76,30 @@ export default function SupplyChainDashboardPage() {
   const [activeViewId, setActiveViewId] = useState<string>("forecast");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [activeModalAction, setActiveModalAction] = useState<PlanningActionItem | null>(null);
-  const [isSampleDataMode, setIsSampleDataMode] = useState<boolean>(false);
+  const [isSampleDataMode, setIsSampleDataMode] = useState<boolean>(true);
 
   const displayedKpis = isSampleDataMode ? SAMPLE_KPI_CARDS : WIREFRAME_KPI_CARDS;
 
   return (
     <div className="app-shell">
+      {/* Subtle Fixed Paper Grain Overlay (GPU-safe, non-scrolling) */}
+      <div className="editorial-grain-overlay" aria-hidden="true" />
+
       {/* Keyboard Accessibility Skip Link */}
       <a href="#main-content" className="skip-link">
         Skip to main planning workspace
       </a>
 
-      {/* 1. Top Header / Branding Bar */}
+      {/* 1. Detached Fluid Island Top Header */}
       <Header
         currentRole={currentRole}
         onRoleChange={setCurrentRole}
         onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
+        isMobileSidebarOpen={isMobileSidebarOpen}
       />
 
       <div className="app-main-layout">
-        {/* 2. Left Sidebar Navigation Menu */}
+        {/* 2. Left Navigation Rail / Staggered Glass Drawer */}
         <Sidebar
           activeViewId={activeViewId}
           onSelectView={setActiveViewId}
@@ -107,11 +111,14 @@ export default function SupplyChainDashboardPage() {
         <main className="main-content-area" id="main-content">
           {activeViewId === "forecast" ? (
             <>
-              {/* 3. Hero / System Overview Banner */}
-              <HeroBanner />
+              {/* 3. Workspace Editorial Intro + Mode Toggle + Collapsible Context */}
+              <HeroBanner
+                isSampleDataMode={isSampleDataMode}
+                onSetSampleDataMode={setIsSampleDataMode}
+              />
 
-              {/* 4. Top KPI Summary Cards (4-Column Grid) */}
-              <section aria-label="Key Performance Indicators">
+              {/* 4. Top KPI Summary Cards (4-Column Double-Bezel Bento Grid) */}
+              <section aria-label="Key Performance Indicators" className="animate-entry delay-1">
                 <div className="kpi-grid-container">
                   {displayedKpis.map((card) => (
                     <KpiCard key={card.id} card={card} />
@@ -119,31 +126,29 @@ export default function SupplyChainDashboardPage() {
                 </div>
               </section>
 
-              {/* 5. Primary Workspace (2-Column Split Layout) */}
-              <div className="workspace-split-container">
-                {/* Left Panel: Product Demand Forecast Table */}
-                <ForecastTable
-                  isSampleDataMode={isSampleDataMode}
-                  onToggleMode={() => setIsSampleDataMode((prev) => !prev)}
-                />
-
-                {/* Right Panel: Forecast Review Card */}
+              {/* 5. Primary Workspace (60% / 40% Asymmetric Split) */}
+              <div className="workspace-split-container animate-entry delay-2">
+                <ForecastTable isSampleDataMode={isSampleDataMode} />
                 <ForecastReviewCard isSampleDataMode={isSampleDataMode} />
               </div>
 
-              {/* 6. Bottom Action Panel: Suggested Planning Actions */}
-              <ActionPanel onTriggerAction={setActiveModalAction} />
+              {/* 6. Bottom Action Dock */}
+              <div className="animate-entry delay-3">
+                <ActionPanel onTriggerAction={setActiveModalAction} />
+              </div>
             </>
           ) : (
-            <ModuleDispatcher
-              activeViewId={activeViewId}
-              onReturnToForecast={() => setActiveViewId("forecast")}
-            />
+            <div className="animate-entry">
+              <ModuleDispatcher
+                activeViewId={activeViewId}
+                onReturnToForecast={() => setActiveViewId("forecast")}
+              />
+            </div>
           )}
         </main>
       </div>
 
-      {/* 7. Footer / System Status Bar */}
+      {/* 7. Minimal Operational Colophon */}
       <Footer />
 
       {/* Interactive Operational Preview Modal */}

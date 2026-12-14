@@ -1,21 +1,33 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import {
+  Cormorant_Garamond,
+  Plus_Jakarta_Sans,
+  Geist_Mono,
+} from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const cormorant = Cormorant_Garamond({
+  variable: "--font-serif",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+  variable: "--font-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Berry Blush Delight Cups — Supply Chain Planning Dashboard",
+  title: "Berry Blush — Supply Chain Planning",
   description:
-    "Inventory and Order Management System for Berry Blush Delight Cups — An E-Commerce Supply Chain Solution for Demand Forecasting, Stockout Prevention, and Recipe Balance",
+    "Inventory and Order Management System for Berry Blush Delight Cups — Demand Planning, Stockout Prevention & Recipe Balance.",
 };
 
 export default function RootLayout({
@@ -26,7 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${cormorant.variable} ${plusJakarta.variable} ${geistMono.variable}`}
     >
       <body>{children}</body>
     </html>

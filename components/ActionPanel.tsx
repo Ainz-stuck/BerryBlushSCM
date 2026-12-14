@@ -67,16 +67,28 @@ export const PLANNING_ACTIONS: PlanningActionItem[] = [
 
 export const ActionPanel: React.FC<ActionPanelProps> = ({ onTriggerAction }) => {
   const renderActionIcon = (id: string) => {
+    const props = {
+      width: 16,
+      height: 16,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.35,
+      strokeLinecap: "round" as const,
+      strokeLinejoin: "round" as const,
+      "aria-hidden": true,
+    };
+
     switch (id) {
       case "action-demand":
         return (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg {...props}>
             <path d="M2 12h5l3 5 4-11 3 6h5" />
           </svg>
         );
       case "action-gap":
         return (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg {...props}>
             <rect x="3" y="3" width="18" height="18" rx="2" />
             <path d="M3 9h18" />
             <path d="M9 21V9" />
@@ -84,15 +96,15 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({ onTriggerAction }) => 
         );
       case "action-suppliers":
         return (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <polyline points="12 6 12 12 16 14" />
+          <svg {...props}>
+            <circle cx="12" cy="12" r="9.5" />
+            <polyline points="12 7 12 12 16 14" />
           </svg>
         );
       case "action-approve":
         return (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+          <svg {...props}>
+            <circle cx="12" cy="12" r="9.5" />
             <path d="m9 12 2 2 4-4" />
           </svg>
         );
@@ -102,57 +114,49 @@ export const ActionPanel: React.FC<ActionPanelProps> = ({ onTriggerAction }) => 
   };
 
   return (
-    <section className="action-panel-card" aria-label="Suggested Planning Actions">
-      <div className="action-panel-header">
-        <div className="action-panel-title-group">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--color-berry)"
-            strokeWidth="2.2"
-          >
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-          </svg>
-          <span className="action-panel-title">Suggested Planning Actions</span>
-          <span className="action-panel-subtitle">
-            Execute sequential supply chain planning steps based on current forecast signals
-          </span>
-        </div>
-        <span className="panel-chip-pill">Interactive Operational Workflow</span>
-      </div>
-
-      <div className="action-buttons-grid">
-        {PLANNING_ACTIONS.map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            className="action-btn-berry"
-            onClick={() => onTriggerAction(action)}
-            title={action.description}
-          >
-            <div className="action-btn-content">
-              <span className="action-btn-icon">{renderActionIcon(action.id)}</span>
-              <span className="action-btn-label">{action.label}</span>
-            </div>
-            <span className="action-btn-pill-arrow" aria-hidden="true">
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
+    <section className="bezel-shell" aria-label="Suggested Planning Actions">
+      <div className="bezel-core action-panel-core">
+        <div className="action-panel-header">
+          <div className="action-panel-title-group">
+            <h2 className="panel-title">Suggested Planning Actions</h2>
+            <span className="panel-subtitle">
+              Sequential supply-balance reviews unlocked by the current rolling forecast
             </span>
-          </button>
-        ))}
+          </div>
+          <span className="editorial-tag-pill">Planner Workflow</span>
+        </div>
+
+        <div className="action-buttons-grid">
+          {PLANNING_ACTIONS.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              className="action-btn-island"
+              onClick={() => onTriggerAction(action)}
+              title={action.description}
+            >
+              <div className="action-btn-content">
+                <span className="action-btn-icon">{renderActionIcon(action.id)}</span>
+                <span className="action-btn-label">{action.label}</span>
+              </div>
+              <span className="action-btn-capsule" aria-hidden="true">
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="7" y1="17" x2="17" y2="7" />
+                  <polyline points="8 7 17 7 17 16" />
+                </svg>
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

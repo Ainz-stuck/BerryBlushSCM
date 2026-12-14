@@ -19,7 +19,7 @@ export const SalesHistoryView: React.FC = () => {
       <div className="module-header-bar">
         <div className="module-header-titles">
           <h2 className="module-header-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="2.2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
@@ -32,6 +32,8 @@ export const SalesHistoryView: React.FC = () => {
 
         <div className="module-header-actions">
           <select
+            id="sales-channel-filter"
+            name="salesChannelFilter"
             className="module-search-input"
             value={selectedChannel}
             onChange={(e) => setSelectedChannel(e.target.value)}

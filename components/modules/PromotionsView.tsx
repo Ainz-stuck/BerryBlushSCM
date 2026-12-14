@@ -9,7 +9,7 @@ export const PromotionsView: React.FC = () => {
       <div className="module-header-bar">
         <div className="module-header-titles">
           <h2 className="module-header-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="2.2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-berry)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 2v20" />
               <path d="m17 5-5-3-5 3v14l5 3 5-3V5Z" />
             </svg>
