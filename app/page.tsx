@@ -1,69 +1,157 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useState } from "react";
+import { Header } from "@/components/Header";
+import { Sidebar } from "@/components/Sidebar";
+import { HeroBanner } from "@/components/HeroBanner";
+import { KpiCard } from "@/components/KpiCard";
+import { ForecastTable } from "@/components/ForecastTable";
+import { ForecastReviewCard } from "@/components/ForecastReviewCard";
+import { ActionPanel } from "@/components/ActionPanel";
+import { Footer } from "@/components/Footer";
+import { ActionModal } from "@/components/ActionModal";
+import { ModuleDispatcher } from "@/components/modules/ModuleDispatcher";
+import { SAMPLE_KPI_CARDS } from "@/data/mockData";
+import {
+  StaffRoleType,
+  KpiCardItem,
+  PlanningActionItem,
+} from "@/types";
+
+const WIREFRAME_KPI_CARDS: KpiCardItem[] = [
+  {
+    id: "kpi-forecasted-cups",
+    title: "Forecasted Cups",
+    value: "--",
+    subtitle: "Predicted next 7-day demand",
+    metricDetail: "Trailing sales average across 12oz, 16oz, and Mini cups",
+    badgeText: "Rolling 7-Day",
+    badgeType: "neutral",
+    formulaBadge: "7-Day Moving Avg × 7",
+    accentType: "berry",
+    iconType: "cup",
+  },
+  {
+    id: "kpi-potential-shortage",
+    title: "Potential Shortage",
+    value: "--",
+    subtitle: "Projected ingredient & cup gaps",
+    metricDetail: "Material deficits requiring vendor purchase orders",
+    badgeText: "BOM Gap",
+    badgeType: "warning",
+    formulaBadge: "Required − Projected Available",
+    accentType: "rose",
+    iconType: "shortage",
+  },
+  {
+    id: "kpi-slow-moving",
+    title: "Slow-Moving Items",
+    value: "--",
+    subtitle: "Low-demand products/materials at risk of excess stock or spoilage",
+    metricDetail: "Chilled dairy cream & fresh fruit shelf-life tracking",
+    badgeText: "Perishable Risk",
+    badgeType: "alert",
+    formulaBadge: "Perishable Spoilage Risk",
+    accentType: "amber",
+    iconType: "slow",
+  },
+  {
+    id: "kpi-pending-purchases",
+    title: "Pending Purchases",
+    value: "--",
+    subtitle: "Open purchase orders & incoming supplier deliveries",
+    metricDetail: "Scheduled shipments from dairy & transparent cup vendors",
+    badgeText: "Inbound POs",
+    badgeType: "info",
+    formulaBadge: "Inbound PO Tracking",
+    accentType: "blue",
+    iconType: "purchase",
+  },
+];
+
+export default function SupplyChainDashboardPage() {
+  const [currentRole, setCurrentRole] = useState<StaffRoleType>(
+    "Owner / Demand Planner"
+  );
+  const [activeViewId, setActiveViewId] = useState<string>("forecast");
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  const [activeModalAction, setActiveModalAction] = useState<PlanningActionItem | null>(null);
+  const [isSampleDataMode, setIsSampleDataMode] = useState<boolean>(false);
+
+  const displayedKpis = isSampleDataMode ? SAMPLE_KPI_CARDS : WIREFRAME_KPI_CARDS;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="app-shell">
+      {/* Keyboard Accessibility Skip Link */}
+      <a href="#main-content" className="skip-link">
+        Skip to main planning workspace
+      </a>
+
+      {/* 1. Top Header / Branding Bar */}
+      <Header
+        currentRole={currentRole}
+        onRoleChange={setCurrentRole}
+        onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
+      />
+
+      <div className="app-main-layout">
+        {/* 2. Left Sidebar Navigation Menu */}
+        <Sidebar
+          activeViewId={activeViewId}
+          onSelectView={setActiveViewId}
+          isOpenMobile={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+
+        {/* Main Content Area */}
+        <main className="main-content-area" id="main-content">
+          {activeViewId === "forecast" ? (
+            <>
+              {/* 3. Hero / System Overview Banner */}
+              <HeroBanner />
+
+              {/* 4. Top KPI Summary Cards (4-Column Grid) */}
+              <section aria-label="Key Performance Indicators">
+                <div className="kpi-grid-container">
+                  {displayedKpis.map((card) => (
+                    <KpiCard key={card.id} card={card} />
+                  ))}
+                </div>
+              </section>
+
+              {/* 5. Primary Workspace (2-Column Split Layout) */}
+              <div className="workspace-split-container">
+                {/* Left Panel: Product Demand Forecast Table */}
+                <ForecastTable
+                  isSampleDataMode={isSampleDataMode}
+                  onToggleMode={() => setIsSampleDataMode((prev) => !prev)}
+                />
+
+                {/* Right Panel: Forecast Review Card */}
+                <ForecastReviewCard isSampleDataMode={isSampleDataMode} />
+              </div>
+
+              {/* 6. Bottom Action Panel: Suggested Planning Actions */}
+              <ActionPanel onTriggerAction={setActiveModalAction} />
+            </>
+          ) : (
+            <ModuleDispatcher
+              activeViewId={activeViewId}
+              onReturnToForecast={() => setActiveViewId("forecast")}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+          )}
+        </main>
+      </div>
+
+      {/* 7. Footer / System Status Bar */}
+      <Footer />
+
+      {/* Interactive Operational Preview Modal */}
+      <ActionModal
+        action={activeModalAction}
+        currentRole={currentRole}
+        onClose={() => setActiveModalAction(null)}
+      />
     </div>
   );
 }
