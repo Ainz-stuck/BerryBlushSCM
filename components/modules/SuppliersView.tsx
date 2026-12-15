@@ -134,6 +134,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({ workspace }) => {
           </h2>
           <span className="module-header-subtitle">
             Verified vendor directory, delivery lead times (days), and MOQs for replenishment scheduling
+            {workspace.purchaseOrders.length >= 100 ? " · PO counts reflect latest 100 POs" : ""}
           </span>
         </div>
 

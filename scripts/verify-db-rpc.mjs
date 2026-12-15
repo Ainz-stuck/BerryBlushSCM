@@ -48,9 +48,10 @@ const testPass = `Rpc!${crypto.randomUUID()}`;
 let testUserId = null;
 let tempProdId = null;
 const createdOrderIds = [];
+let reservedOrderId = null;
 let createdPoId = null;
 let creamMatId = null;
-let creamBeforeOnHand = null;
+let receivedCreamQty = 0;
 
 try {
   const { data: ownerRole, error: roleErr } = await admin
@@ -145,6 +146,7 @@ try {
   });
   assert.equal(resErr, null, resErr?.message);
   assert.equal(reserveRes.status, "Confirmed");
+  reservedOrderId = mappedOrd.order_id;
 
   const { data: cupReserved } = await client
     .from("materials")
@@ -159,6 +161,7 @@ try {
   });
   assert.equal(canErr, null, canErr?.message);
   assert.equal(cancelRes.status, "Cancelled");
+  reservedOrderId = null;
 
   const { data: cupReleased } = await client
     .from("materials")
@@ -170,11 +173,10 @@ try {
   // 3. Partial PO receipt + over-receipt rejection
   const { data: creamMat } = await client
     .from("materials")
-    .select("id, supplier_id, on_hand_qty")
+    .select("id, supplier_id")
     .eq("sku", "RM-CREAM-02")
     .single();
   creamMatId = creamMat.id;
-  creamBeforeOnHand = Number(creamMat.on_hand_qty);
 
   const { data: poRes, error: poErr } = await client.rpc("create_purchase_order", {
     p_supplier_id: creamMat.supplier_id,
@@ -197,6 +199,7 @@ try {
   });
   assert.equal(recErr, null, recErr?.message);
   assert.equal(recRes.status, "Partially Received");
+  receivedCreamQty = 0.5;
 
   const { error: overRecErr } = await client.rpc("receive_purchase_order_partial", {
     p_po_id: createdPoId,
@@ -214,6 +217,26 @@ try {
 
   console.log("Live Supabase RPC & RLS checks passed.");
 } finally {
+  if (reservedOrderId) {
+    await client.rpc("transition_order_status", {
+      p_order_id: reservedOrderId,
+      p_target_status: "Cancelled",
+    });
+  }
+  if (creamMatId && receivedCreamQty > 0) {
+    const cleanupNote = `RPC cleanup ${tempId}`;
+    await client.rpc("adjust_material_stock", {
+      p_material_id: creamMatId,
+      p_qty_delta: -receivedCreamQty,
+      p_movement_type: "ADJUSTMENT",
+      p_note: cleanupNote,
+    });
+    await admin
+      .from("stock_movements")
+      .delete()
+      .eq("material_id", creamMatId)
+      .eq("note", cleanupNote);
+  }
   if (createdOrderIds.length > 0) {
     await admin.from("stock_movements").delete().in("reference_id", createdOrderIds);
     await admin.from("orders").delete().in("id", createdOrderIds);
@@ -221,12 +244,6 @@ try {
   if (createdPoId) {
     await admin.from("stock_movements").delete().eq("reference_id", createdPoId);
     await admin.from("purchase_orders").delete().eq("id", createdPoId);
-  }
-  if (creamMatId && creamBeforeOnHand !== null) {
-    await admin
-      .from("materials")
-      .update({ on_hand_qty: creamBeforeOnHand })
-      .eq("id", creamMatId);
   }
   if (tempProdId) {
     await admin.from("products").delete().eq("id", tempProdId);

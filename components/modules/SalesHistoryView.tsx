@@ -45,6 +45,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
           </h2>
           <span className="module-header-subtitle">
             Valid fulfilled orders from PostgreSQL (cancelled requests excluded from 7-day average)
+            {workspace.orders.length >= 200 ? " · Showing latest 200 orders" : ""}
           </span>
         </div>
 
