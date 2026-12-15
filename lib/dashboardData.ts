@@ -18,6 +18,7 @@ import type {
   SupplierRecord,
 } from "@/types";
 import { INTERNAL_STAFF_ROLES } from "@/lib/auth";
+import { manilaDateDaysFromNow } from "@/lib/dates";
 
 export async function loadDashboardWorkspace(
   currentUser: AuthenticatedUser
@@ -26,9 +27,7 @@ export async function loadDashboardWorkspace(
   const isStaff = INTERNAL_STAFF_ROLES.includes(currentUser.role);
   const isCustomer = currentUser.role === "Customer";
   const isSupplier = currentUser.role === "Supplier";
-  const horizonEndStr = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-  }).format(new Date(Date.now() + 7 * 86400000));
+  const horizonEndStr = manilaDateDaysFromNow(7);
 
   const [
     productsRes,

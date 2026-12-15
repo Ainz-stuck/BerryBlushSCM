@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import type { DashboardWorkspaceData } from "@/types";
 import { SalesAnalyticsCharts } from "@/components/charts/SalesAnalyticsCharts";
+import { formatManilaDate } from "@/lib/dates";
 
 interface SalesHistoryViewProps {
   workspace: DashboardWorkspaceData;
@@ -136,7 +137,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   const units = sale.items.reduce((s, i) => s + i.quantity, 0);
                   return (
                     <tr key={sale.id}>
-                      <td>{new Date(sale.fulfilledAt ?? sale.createdAt).toLocaleDateString()}</td>
+                      <td>{formatManilaDate(sale.fulfilledAt ?? sale.createdAt)}</td>
                       <td className="tabular-figure" style={{ fontWeight: 700 }}>{sale.orderCode}</td>
                       <td><span className="editorial-tag-pill">{sale.channel}</span></td>
                       <td>{sale.items.map((i) => `${i.quantity}x ${i.productName}`).join(", ")}</td>

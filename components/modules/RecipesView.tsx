@@ -109,13 +109,20 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
     });
   };
 
+  const activeProductId = workspace.products.some((p) => p.id === productId)
+    ? productId
+    : workspace.products[0]?.id ?? "";
+  const activeMaterialId = workspace.materials.some((m) => m.id === materialId)
+    ? materialId
+    : workspace.materials[0]?.id ?? "";
+
   const handleSaveRecipe = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
       const res = await upsertRecipeItemAction({
-        productId,
-        materialId,
+        productId: activeProductId,
+        materialId: activeMaterialId,
         qtyPerCup: Number(qtyPerCup),
         notes,
       });
@@ -227,7 +234,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
               <div className="inline-crud-grid">
                 <div className="auth-field">
                   <label htmlFor="r-prod">Dessert Product</label>
-                  <select id="r-prod" value={productId} onChange={(e) => setProductId(e.target.value)} required>
+                  <select id="r-prod" value={activeProductId} onChange={(e) => setProductId(e.target.value)} required>
                     {workspace.products.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
@@ -235,7 +242,7 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
                 </div>
                 <div className="auth-field">
                   <label htmlFor="r-mat">Material</label>
-                  <select id="r-mat" value={materialId} onChange={(e) => setMaterialId(e.target.value)} required>
+                  <select id="r-mat" value={activeMaterialId} onChange={(e) => setMaterialId(e.target.value)} required>
                     {workspace.materials.map((m) => (
                       <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>
                     ))}

@@ -10,15 +10,10 @@ import {
   receivePurchaseOrderAction,
   supplierAcknowledgePoAction,
 } from "@/app/actions/scm";
+import { manilaDateDaysFromNow } from "@/lib/dates";
 
 interface PurchaseOrdersViewProps {
   workspace: DashboardWorkspaceData;
-}
-
-function manilaDateDaysFromNow(days = 0): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(
-    new Date(Date.now() + days * 86400000)
-  );
 }
 
 export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
@@ -85,16 +80,24 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
     );
   });
 
+  const activeSupplierId = workspace.suppliers.some((s) => s.id === supplierId)
+    ? supplierId
+    : workspace.suppliers[0]?.id ?? "";
+  const resolveMatId = (id: string) =>
+    workspace.materials.some((m) => m.id === id)
+      ? id
+      : workspace.materials[0]?.id ?? "";
+
   const handleCreatePo = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
       const res = await createPurchaseOrderAction({
-        supplierId,
+        supplierId: activeSupplierId,
         expectedDelivery,
         notes,
         items: poLines.map((line) => ({
-          materialId: line.materialId,
+          materialId: resolveMatId(line.materialId),
           orderedQty: Number(line.orderedQty),
         })),
       });
@@ -295,7 +298,7 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
             <div className="inline-crud-grid">
               <div className="auth-field">
                 <label htmlFor="po-sup">Supplier</label>
-                <select id="po-sup" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required>
+                <select id="po-sup" value={activeSupplierId} onChange={(e) => setSupplierId(e.target.value)} required>
                   {workspace.suppliers.map((s) => (
                     <option key={s.id} value={s.id}>{s.vendorName} ({s.leadTimeDays}d)</option>
                   ))}
@@ -317,7 +320,7 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
                     <label htmlFor={`po-mat-${idx}`}>Material #{idx + 1}</label>
                     <select
                       id={`po-mat-${idx}`}
-                      value={line.materialId}
+                      value={resolveMatId(line.materialId)}
                       onChange={(e) =>
                         setPoLines((prev) =>
                           prev.map((row, i) => (i === idx ? { ...row, materialId: e.target.value } : row))

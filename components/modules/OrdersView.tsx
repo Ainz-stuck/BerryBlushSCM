@@ -48,6 +48,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
     );
   });
 
+  const resolveProdId = (id: string) =>
+    workspace.products.some((p) => p.id === id)
+      ? id
+      : workspace.products[0]?.id ?? "";
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
@@ -58,7 +63,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
         channel,
         scheduledPickup,
         items: orderLines.map((line) => ({
-          productId: line.productId,
+          productId: resolveProdId(line.productId),
           quantity: Number(line.quantity),
         })),
       });
@@ -235,7 +240,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
                     <label htmlFor={`ord-prod-${idx}`}>Product #{idx + 1}</label>
                     <select
                       id={`ord-prod-${idx}`}
-                      value={line.productId}
+                      value={resolveProdId(line.productId)}
                       onChange={(e) =>
                         setOrderLines((prev) =>
                           prev.map((row, i) => (i === idx ? { ...row, productId: e.target.value } : row))

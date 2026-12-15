@@ -6,23 +6,8 @@
  */
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
-
-function loadEnvLocal() {
-  const envPath = path.resolve(process.cwd(), ".env.local");
-  if (!fs.existsSync(envPath)) return;
-  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eqIdx = trimmed.indexOf("=");
-    if (eqIdx === -1) continue;
-    const key = trimmed.slice(0, eqIdx).trim();
-    const val = trimmed.slice(eqIdx + 1).trim();
-    if (!process.env[key]) process.env[key] = val;
-  }
-}
+import { loadEnvLocal } from "./env.mjs";
 
 loadEnvLocal();
 
@@ -53,7 +38,7 @@ const createdPoIds = [];
 let creamMatId = null;
 let receivedCreamQty = 0;
 
-async function createEphemeralClient(roleName, suffix, status = "Active") {
+async function createEphemeralClient(roleName, suffix, status = "Active", supplierId = null) {
   const { data: roleRow, error: roleErr } = await admin
     .from("roles")
     .select("id")
@@ -77,6 +62,7 @@ async function createEphemeralClient(roleName, suffix, status = "Active") {
     username: `rpc.${suffix}.${tempId}`,
     email,
     role_id: roleRow.id,
+    supplier_id: supplierId,
     department: "Verification",
     status,
   });
@@ -335,6 +321,38 @@ try {
     p_deduct_immediately: false,
   });
   assert.ok(inactiveRpcErr, "Inactive staff account must be blocked by RPCs");
+
+  const { data: otherSup } = await admin
+    .from("suppliers")
+    .select("id")
+    .neq("id", creamMat.supplier_id)
+    .limit(1)
+    .single();
+  assert.ok(otherSup?.id, "Expected at least two suppliers to test vendor isolation");
+  const { roleClient: otherSupplierClient } = await createEphemeralClient(
+    "Supplier",
+    "sup",
+    "Active",
+    otherSup.id
+  );
+  const { data: foreignPoRows } = await otherSupplierClient
+    .from("purchase_orders")
+    .select("id")
+    .eq("id", poRow.id);
+  assert.equal((foreignPoRows ?? []).length, 0, "Supplier must not read another vendor's PO");
+  const { error: foreignDispatchErr } = await otherSupplierClient.rpc("supplier_acknowledge_po", {
+    p_po_id: poRow.id,
+  });
+  assert.ok(foreignDispatchErr, "Supplier must not dispatch another vendor's PO");
+  assert.match(foreignDispatchErr.message, /another supplier/i);
+
+  const { roleClient: adminRoleClient } = await createEphemeralClient("Administrator", "adm");
+  const { error: adminPromoErr } = await adminRoleClient.rpc("recompute_demand_forecasts", {
+    p_promo_id: null,
+    p_clear_promo: true,
+  });
+  assert.ok(adminPromoErr, "Non-Owner role must not modify forecast promotion overrides");
+  assert.match(adminPromoErr.message, /only Owner \/ Demand Planner/i);
 
   // 5. Uncapped forecast accuracy & report totals RPCs
   const { error: accErr } = await client.rpc("get_forecast_accuracy");

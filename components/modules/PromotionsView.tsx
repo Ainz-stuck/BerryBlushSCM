@@ -8,6 +8,7 @@ import {
   deletePromotionAction,
   upsertPromotionAction,
 } from "@/app/actions/scm";
+import { manilaDateDaysFromNow } from "@/lib/dates";
 
 interface PromotionsViewProps {
   workspace: DashboardWorkspaceData;
@@ -39,9 +40,8 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
     setShowAdd((prev) => {
       const next = editingId ? true : !prev;
       if (next && !startDate) {
-        const now = new Date();
-        setStartDate(now.toISOString().slice(0, 10));
-        setEndDate(new Date(now.getTime() + 2 * 86400000).toISOString().slice(0, 10));
+        setStartDate(manilaDateDaysFromNow(0));
+        setEndDate(manilaDateDaysFromNow(2));
       }
       return next;
     });
@@ -203,6 +203,7 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
                   <option value="Draft">Draft</option>
                   <option value="Upcoming">Upcoming</option>
                   <option value="Active">Active</option>
+                  <option value="Archived">Archived</option>
                 </select>
               </div>
               <div className="auth-field"><label htmlFor="pr-note">Planner Notes</label><input id="pr-note" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>

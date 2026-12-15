@@ -127,12 +127,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
     });
   };
 
+  const activeAdjMatId = workspace.materials.some((m) => m.id === adjMatId)
+    ? adjMatId
+    : workspace.materials[0]?.id ?? "";
+
   const handleAdjust = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     startTransition(async () => {
       const res = await adjustMaterialStockAction({
-        materialId: adjMatId,
+        materialId: activeAdjMatId,
         qtyDelta: Number(adjDelta),
         movementType: adjType,
         note: adjNote,
@@ -362,7 +366,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
             <div className="inline-crud-grid">
               <div className="auth-field">
                 <label htmlFor="adj-mat">Material</label>
-                <select id="adj-mat" value={adjMatId} onChange={(e) => setAdjMatId(e.target.value)} required>
+                <select id="adj-mat" value={activeAdjMatId} onChange={(e) => setAdjMatId(e.target.value)} required>
                   {workspace.materials.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name} (Avail: {m.availableQty} {m.unit})
