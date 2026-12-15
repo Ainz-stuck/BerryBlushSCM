@@ -20,7 +20,6 @@ export interface AuthenticatedUser {
 export interface NavItem {
   id: string;
   label: string;
-  badge?: string;
   description: string;
   category:
     | "Planning & Analytics"
@@ -46,12 +45,9 @@ export interface KpiCardItem {
   title: string;
   value: string;
   subtitle: string;
-  badgeText: string;
-  badgeType: "neutral" | "warning" | "alert" | "info" | "emerald";
   metricDetail: string;
   iconType: "cup" | "shortage" | "slow" | "purchase";
   formulaBadge?: string;
-  accentType?: "berry" | "rose" | "amber" | "blue";
 }
 
 export interface ProductRecord {

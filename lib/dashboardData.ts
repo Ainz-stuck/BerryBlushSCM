@@ -95,10 +95,11 @@ export async function loadDashboardWorkspace(
     isStaff
       ? supabase
           .from("demand_forecasts")
-          .select("*")
+          .select("forecast_date")
           .order("forecast_date", { ascending: false })
-          .limit(20)
-      : Promise.resolve({ data: [], error: null }),
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
     isStaff
       ? supabase.rpc("get_forecast_accuracy")
       : Promise.resolve({ data: [], error: null }),
@@ -318,10 +319,28 @@ export async function loadDashboardWorkspace(
     };
   });
 
-  const latestForecastDate = forecastsRes.data?.[0]?.forecast_date;
-  const forecastRowsRaw = latestForecastDate
-    ? (forecastsRes.data ?? []).filter((r) => r.forecast_date === latestForecastDate)
-    : [];
+  const latestForecastDate = forecastsRes.data?.forecast_date ?? null;
+  type DbForecastRow = {
+    product_id: string;
+    operating_days_count?: number;
+    last_7d_units?: number;
+    daily_moving_avg?: number;
+    next_7d_predicted_units?: number;
+    adjusted_7d_units?: number;
+    promo_id?: string | null;
+    confidence_status?: DemandForecastRow["confidenceStatus"];
+  };
+  let forecastRowsRaw: DbForecastRow[] = [];
+  if (isStaff && latestForecastDate) {
+    const { data: latestForecastRows, error: latestForecastErr } = await supabase
+      .from("demand_forecasts")
+      .select("*")
+      .eq("forecast_date", latestForecastDate);
+    if (latestForecastErr) {
+      throw new Error(`Failed to load supply chain workspace: ${latestForecastErr.message}`);
+    }
+    forecastRowsRaw = (latestForecastRows ?? []) as DbForecastRow[];
+  }
   const forecasts: DemandForecastRow[] = products
     .filter((p) => p.isActive)
     .map((p) => {

@@ -19,10 +19,8 @@ export default function SupplyChainDashboardPage() {
     <Suspense
       fallback={
         <div className="login-shell">
-          <div className="bezel-shell">
-            <div className="bezel-core" style={{ padding: "24px 32px" }}>
-              Loading Berry Blush Supply Chain Workspace...
-            </div>
+          <div className="bezel-core" style={{ padding: "24px 32px", height: "auto" }}>
+            Loading Berry Blush Supply Chain Workspace...
           </div>
         </div>
       }

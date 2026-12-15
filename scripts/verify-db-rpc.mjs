@@ -45,13 +45,53 @@ const client = createClient(url, anonKey, {
 const tempId = crypto.randomUUID().slice(0, 8);
 const testEmail = `rpc-check-${tempId}@berryblush.local`;
 const testPass = `Rpc!${crypto.randomUUID()}`;
-let testUserId = null;
+const createdUserIds = [];
 let tempProdId = null;
 const createdOrderIds = [];
 let reservedOrderId = null;
-let createdPoId = null;
+const createdPoIds = [];
 let creamMatId = null;
 let receivedCreamQty = 0;
+
+async function createEphemeralClient(roleName, suffix, status = "Active") {
+  const { data: roleRow, error: roleErr } = await admin
+    .from("roles")
+    .select("id")
+    .eq("name", roleName)
+    .single();
+  assert.equal(roleErr, null, roleErr?.message);
+
+  const email = `rpc-${suffix}-${tempId}@berryblush.local`;
+  const { data: authRes, error: authErr } = await admin.auth.admin.createUser({
+    email,
+    password: testPass,
+    email_confirm: true,
+    user_metadata: { full_name: `RPC ${roleName}` },
+  });
+  assert.equal(authErr, null, authErr?.message);
+  createdUserIds.push(authRes.user.id);
+
+  const { error: profErr } = await admin.from("users").insert({
+    id: authRes.user.id,
+    full_name: `RPC ${roleName}`,
+    username: `rpc.${suffix}.${tempId}`,
+    email,
+    role_id: roleRow.id,
+    department: "Verification",
+    status,
+  });
+  assert.equal(profErr, null, profErr?.message);
+
+  const roleClient = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { error: signInErr } = await roleClient.auth.signInWithPassword({
+    email,
+    password: testPass,
+  });
+  assert.equal(signInErr, null, signInErr?.message);
+  return { roleClient, userId: authRes.user.id };
+}
 
 try {
   const { data: ownerRole, error: roleErr } = await admin
@@ -68,10 +108,10 @@ try {
     user_metadata: { full_name: "RPC Test Owner" },
   });
   assert.equal(authErr, null, authErr?.message);
-  testUserId = createdAuth.user.id;
+  createdUserIds.push(createdAuth.user.id);
 
   const { error: profErr } = await admin.from("users").insert({
-    id: testUserId,
+    id: createdAuth.user.id,
     full_name: "RPC Test Owner",
     username: `rpc.owner.${tempId}`,
     email: testEmail,
@@ -148,6 +188,14 @@ try {
   assert.equal(reserveRes.status, "Confirmed");
   reservedOrderId = mappedOrd.order_id;
 
+  // Verify direct orders table UPDATE is blocked by RLS even for Owner/Staff
+  const { data: directOrdRows } = await client
+    .from("orders")
+    .update({ status: "Fulfilled" })
+    .eq("id", mappedOrd.order_id)
+    .select("id");
+  assert.equal((directOrdRows ?? []).length, 0, "Direct orders UPDATE must be blocked by RLS");
+
   const { data: cupReserved } = await client
     .from("materials")
     .select("reserved_qty")
@@ -170,6 +218,41 @@ try {
     .single();
   assert.equal(Number(cupReleased.reserved_qty), Number(cupBefore.reserved_qty));
 
+  // 2b. Verify forward-only order transitions (block backward & no-op transitions)
+  const { data: progOrd, error: poOrdErr } = await client.rpc("create_order", {
+    p_customer_name: "RPC Forward Guard Customer",
+    p_channel: "Instagram",
+    p_scheduled_pickup: "Today",
+    p_items: [{ product_id: classicProd.id, quantity: 1 }],
+  });
+  assert.equal(poOrdErr, null, poOrdErr?.message);
+  createdOrderIds.push(progOrd.order_id);
+
+  const { error: prepErr } = await client.rpc("confirm_order_and_reserve", {
+    p_order_id: progOrd.order_id,
+    p_deduct_immediately: true,
+  });
+  assert.equal(prepErr, null, prepErr?.message);
+
+  const { error: noopErr } = await client.rpc("transition_order_status", {
+    p_order_id: progOrd.order_id,
+    p_target_status: "In Preparation",
+  });
+  assert.ok(noopErr, "No-op order transition must fail");
+
+  const { error: readyErr } = await client.rpc("transition_order_status", {
+    p_order_id: progOrd.order_id,
+    p_target_status: "Ready for Pickup",
+  });
+  assert.equal(readyErr, null, readyErr?.message);
+
+  const { error: backwardErr } = await client.rpc("transition_order_status", {
+    p_order_id: progOrd.order_id,
+    p_target_status: "In Preparation",
+  });
+  assert.ok(backwardErr, "Backward order transition must fail");
+  assert.match(backwardErr.message, /cannot revert to In Preparation/i);
+
   // 3. Partial PO receipt + over-receipt rejection
   const { data: creamMat } = await client
     .from("materials")
@@ -191,10 +274,10 @@ try {
     .select("id")
     .eq("po_number", poRes.po_number)
     .single();
-  createdPoId = poRow.id;
+  createdPoIds.push(poRow.id);
 
   const { data: recRes, error: recErr } = await client.rpc("receive_purchase_order_partial", {
-    p_po_id: createdPoId,
+    p_po_id: poRow.id,
     p_items: [{ material_id: creamMatId, receive_qty: 0.5 }],
   });
   assert.equal(recErr, null, recErr?.message);
@@ -202,13 +285,58 @@ try {
   receivedCreamQty = 0.5;
 
   const { error: overRecErr } = await client.rpc("receive_purchase_order_partial", {
-    p_po_id: createdPoId,
+    p_po_id: poRow.id,
     p_items: [{ material_id: creamMatId, receive_qty: 2.0 }],
   });
   assert.ok(overRecErr, "Expected over-receipt to fail");
   assert.match(overRecErr.message, /exceeds remaining ordered quantity/i);
 
-  // 4. Uncapped forecast accuracy & report totals RPCs
+  // 4. Cross-role RLS & inactive account guards
+  const { roleClient: purchasingClient } = await createEphemeralClient("Purchasing Staff", "purch");
+  const { data: pendingPoRes, error: pendingPoErr } = await purchasingClient.rpc("create_purchase_order", {
+    p_supplier_id: creamMat.supplier_id,
+    p_expected_delivery: new Date().toISOString().slice(0, 10),
+    p_notes: "Purchasing pending test",
+    p_items: [{ material_id: creamMatId, ordered_qty: 1 }],
+  });
+  assert.equal(pendingPoErr, null, pendingPoErr?.message);
+  const { data: pendingPoRow } = await admin
+    .from("purchase_orders")
+    .select("id")
+    .eq("po_number", pendingPoRes.po_number)
+    .single();
+  createdPoIds.push(pendingPoRow.id);
+
+  const { error: selfDispatchErr, data: selfDispatchRows } = await purchasingClient
+    .from("purchase_orders")
+    .update({ status: "Dispatched" })
+    .eq("id", pendingPoRow.id)
+    .select("id");
+  assert.ok(selfDispatchErr || (selfDispatchRows ?? []).length === 0, "Purchasing Staff must not self-dispatch PO");
+
+  const { data: cancelPoRows, error: cancelPoErr } = await purchasingClient
+    .from("purchase_orders")
+    .update({ status: "Cancelled" })
+    .eq("id", pendingPoRow.id)
+    .select("status");
+  assert.equal(cancelPoErr, null, cancelPoErr?.message);
+  assert.equal(cancelPoRows?.[0]?.status, "Cancelled");
+
+  const { roleClient: customerClient } = await createEphemeralClient("Customer", "cust");
+  const { data: otherOrders } = await customerClient
+    .from("orders")
+    .select("id")
+    .eq("id", mappedOrd.order_id);
+  assert.equal((otherOrders ?? []).length, 0, "Customer must not read another user's order");
+
+  const { roleClient: inactiveClient } = await createEphemeralClient("Order Staff", "inactive", "Inactive");
+  const { error: inactiveRpcErr } = await inactiveClient.rpc("confirm_order_and_reserve", {
+    p_order_id: mappedOrd.order_id,
+    p_deduct_immediately: false,
+  });
+  assert.ok(inactiveRpcErr, "Inactive staff account must be blocked by RPCs");
+
+  // 5. Uncapped forecast accuracy & report totals RPCs
   const { error: accErr } = await client.rpc("get_forecast_accuracy");
   assert.equal(accErr, null, accErr?.message);
   const { data: totals, error: totErr } = await client.rpc("get_report_totals");
@@ -238,17 +366,36 @@ try {
       .eq("note", cleanupNote);
   }
   if (createdOrderIds.length > 0) {
+    // Restore any on_hand deductions caused by forward-transition test orders
+    const { data: deductedMoves } = await admin
+      .from("stock_movements")
+      .select("material_id, qty_delta")
+      .in("reference_id", createdOrderIds)
+      .eq("movement_type", "DEDUCT_PRODUCTION");
+    for (const mv of deductedMoves ?? []) {
+      const { data: matRow } = await admin
+        .from("materials")
+        .select("on_hand_qty")
+        .eq("id", mv.material_id)
+        .single();
+      if (matRow) {
+        await admin
+          .from("materials")
+          .update({ on_hand_qty: Number(matRow.on_hand_qty) + Math.abs(Number(mv.qty_delta)) })
+          .eq("id", mv.material_id);
+      }
+    }
     await admin.from("stock_movements").delete().in("reference_id", createdOrderIds);
     await admin.from("orders").delete().in("id", createdOrderIds);
   }
-  if (createdPoId) {
-    await admin.from("stock_movements").delete().eq("reference_id", createdPoId);
-    await admin.from("purchase_orders").delete().eq("id", createdPoId);
+  if (createdPoIds.length > 0) {
+    await admin.from("stock_movements").delete().in("reference_id", createdPoIds);
+    await admin.from("purchase_orders").delete().in("id", createdPoIds);
   }
   if (tempProdId) {
     await admin.from("products").delete().eq("id", tempProdId);
   }
-  if (testUserId) {
-    await admin.auth.admin.deleteUser(testUserId);
+  for (const uid of createdUserIds) {
+    await admin.auth.admin.deleteUser(uid);
   }
 }

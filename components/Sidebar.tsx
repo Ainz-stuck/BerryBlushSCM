@@ -86,7 +86,6 @@ export const WORKFLOW_GROUPS: WorkflowGroup[] = [
       {
         id: "forecast",
         label: "Demand Forecast",
-        badge: "Primary",
         description: "7-Day rolling moving average prediction & material gaps",
         category: "Planning & Analytics",
         icon: "forecast",

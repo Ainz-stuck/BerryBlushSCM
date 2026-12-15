@@ -62,9 +62,16 @@ const m0006 = fs.readFileSync(
   path.resolve(process.cwd(), "supabase/migrations/0006_midterm_compliance_hardening.sql"),
   "utf8"
 );
+const m0008 = fs.readFileSync(
+  path.resolve(process.cwd(), "supabase/migrations/0008_audit_security_and_state_guards.sql"),
+  "utf8"
+);
 assert.match(m0003, /u\.status <> 'Inactive'/);
 assert.match(m0004, /CREATE OR REPLACE FUNCTION public\.touch_last_login/);
 assert.match(m0006, /IF v_role <> 'Owner \/ Demand Planner'/);
 assert.match(m0006, /have no recipe BOM configured/);
+assert.match(m0008, /purchasing_cancel_pending_pos/);
+assert.match(m0008, /DROP POLICY IF EXISTS "order_staff_update_orders"/);
+assert.match(m0008, /cannot revert to In Preparation/);
 
 console.log("SCM validation & security checks passed.");

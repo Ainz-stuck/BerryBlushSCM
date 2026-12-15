@@ -62,10 +62,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
       value: `${totalForecastUnits}`,
       subtitle: "Predicted next 7-day demand",
       metricDetail: `Daily moving average: ${totalDailyAvg.toFixed(1)} units/day`,
-      badgeText: "7-Day Moving Avg × 7",
-      badgeType: workspace.operatingDaysCount >= 7 ? "emerald" : "warning",
       formulaBadge: "7-Day Moving Avg × 7",
-      accentType: "berry",
       iconType: "cup",
     },
     {
@@ -77,10 +74,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
         shortageRows.length > 0
           ? `${shortageRows[0].materialName} short ${shortageRows[0].shortageQty} ${shortageRows[0].unit}`
           : "All BOM materials covered by stock & POs",
-      badgeText: "Required − Projected Available",
-      badgeType: shortageRows.length > 0 ? "alert" : "emerald",
       formulaBadge: "Required − Projected Available",
-      accentType: "rose",
       iconType: "shortage",
     },
     {
@@ -92,10 +86,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
         slowItems.length > 0
           ? `${slowItems[0].name} (${slowItems[0].availableQty} ${slowItems[0].unit})`
           : "No slow-moving risk items",
-      badgeText: "Perishable Spoilage Risk",
-      badgeType: slowItems.length > 0 ? "warning" : "emerald",
       formulaBadge: "Perishable Spoilage Risk",
-      accentType: "amber",
       iconType: "slow",
     },
     {
@@ -107,10 +98,7 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
         openPos.length > 0
           ? `${openPos[0].poNumber} (${openPos[0].vendorName})`
           : "No open purchase orders",
-      badgeText: "Inbound PO Tracking",
-      badgeType: "info",
       formulaBadge: "Inbound PO Tracking",
-      accentType: "blue",
       iconType: "purchase",
     },
   ];

@@ -580,6 +580,27 @@ export async function receivePurchaseOrderAction(input: {
    5. Promotions, Moving-Avg Forecast Overrides & User Governance
    ========================================================================== */
 
+async function isActiveForecastPromo(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  promoId: string
+): Promise<boolean> {
+  const { data: latest } = await supabase
+    .from("demand_forecasts")
+    .select("forecast_date")
+    .order("forecast_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!latest?.forecast_date) return false;
+  const { data: hit } = await supabase
+    .from("demand_forecasts")
+    .select("id")
+    .eq("forecast_date", latest.forecast_date)
+    .eq("promo_id", promoId)
+    .limit(1)
+    .maybeSingle();
+  return Boolean(hit);
+}
+
 export async function upsertPromotionAction(input: {
   id?: string;
   eventName: string;
@@ -621,23 +642,56 @@ export async function upsertPromotionAction(input: {
     };
 
     const supabase = await createClient();
+    const isActivePromo = input.id
+      ? await isActiveForecastPromo(supabase, input.id)
+      : false;
+    if (isActivePromo && user.role !== "Owner / Demand Planner") {
+      throw new Error(
+        "Only Owner / Demand Planner can modify a promotion currently applied to the forecast."
+      );
+    }
+
     const query = input.id
       ? supabase.from("promotions").update(payload).eq("id", input.id)
       : supabase.from("promotions").insert(payload);
     const { error } = await query;
     if (error) throw new Error(error.message);
+
+    if (input.id && isActivePromo) {
+      const { error: fcErr } = await supabase.rpc("recompute_demand_forecasts", {
+        p_promo_id: input.id,
+        p_clear_promo: false,
+      });
+      if (fcErr) throw new Error(fcErr.message);
+    }
   });
 }
 
 export async function deletePromotionAction(id: string): Promise<ActionResponse> {
   return runAction(async () => {
-    await requireRole(["Owner / Demand Planner", "Administrator"]);
+    const user = await requireRole(["Owner / Demand Planner", "Administrator"]);
+    const promoId = requireText(id, "Promotion ID");
     const supabase = await createClient();
+    const isActivePromo = await isActiveForecastPromo(supabase, promoId);
+    if (isActivePromo && user.role !== "Owner / Demand Planner") {
+      throw new Error(
+        "Only Owner / Demand Planner can delete a promotion currently applied to the forecast."
+      );
+    }
+
     const { error } = await supabase
       .from("promotions")
       .delete()
-      .eq("id", requireText(id, "Promotion ID"));
+      .eq("id", promoId);
     if (error) throw new Error(error.message);
+
+    if (isActivePromo) {
+      const { error: fcErr } = await supabase.rpc("recompute_demand_forecasts", {
+        p_promo_id: null,
+        p_clear_promo: true,
+      });
+      if (fcErr) throw new Error(fcErr.message);
+    }
   });
 }
 

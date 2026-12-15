@@ -15,6 +15,12 @@ interface PurchaseOrdersViewProps {
   workspace: DashboardWorkspaceData;
 }
 
+function manilaDateDaysFromNow(days = 0): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(
+    new Date(Date.now() + days * 86400000)
+  );
+}
+
 export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
   workspace,
 }) => {
@@ -41,7 +47,7 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
     setShowCreate((prev) => {
       const next = !prev;
       if (next && !expectedDelivery) {
-        setExpectedDelivery(new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10));
+        setExpectedDelivery(manilaDateDaysFromNow(2));
       }
       return next;
     });
@@ -106,9 +112,7 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
 
   const openDispatchPanel = (po: PurchaseOrderRecord) => {
     setDispatchingPo(po);
-    setDispatchEta(
-      po.expectedDelivery ?? new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
-    );
+    setDispatchEta(po.expectedDelivery ?? manilaDateDaysFromNow(2));
     setDispatchNote(po.notes ?? "");
     setFeedback(null);
   };
@@ -141,11 +145,9 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
     setFeedback(null);
 
     startTransition(async () => {
-      const eta = new Date(
-        Date.now() + Math.max(1, gap.supplierLeadTimeDays ?? 2) * 86400000
-      )
-        .toISOString()
-        .slice(0, 10);
+      const eta = manilaDateDaysFromNow(
+        Math.max(1, gap.supplierLeadTimeDays ?? 2)
+      );
       const res = await createPurchaseOrderAction({
         supplierId: gap.supplierId!,
         expectedDelivery: eta,
@@ -260,7 +262,9 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
           <div className="inline-crud-card">
             <div className="param-label-row" style={{ marginBottom: "8px" }}>
               <span className="param-title">Advisory Replenishments (max(0, Required &minus; Projected Available))</span>
-              <span className="status-pill status-critical">{advisories.length} Gaps</span>
+              <span className="status-pill status-critical">
+                {advisories.length} {advisories.length === 1 ? "Gap" : "Gaps"}
+              </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {advisories.map((gap) => (
