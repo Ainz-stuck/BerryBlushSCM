@@ -54,16 +54,6 @@ export interface KpiCardItem {
   accentType?: "berry" | "rose" | "amber" | "blue";
 }
 
-export interface PlanningActionItem {
-  id: string;
-  label: string;
-  description: string;
-  previewTitle: string;
-  operationalDetail: string;
-  keyCheckpoints: string[];
-  targetTab?: string;
-}
-
 export interface ProductRecord {
   id: string;
   sku: string;

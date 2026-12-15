@@ -150,10 +150,10 @@ export const RecipesView: React.FC<RecipesViewProps> = ({ workspace }) => {
               <path d="M7 11h9" />
               <path d="M7 15h5" />
             </svg>
-            Products &amp; Bill of Materials (Recipes)
+            Recipes &amp; Menu
           </h2>
           <span className="module-header-subtitle">
-            Per-cup material conversion ratios driving order deductions and 7-day procurement forecasts
+            Products and exact ingredients used per cup
           </span>
         </div>
 

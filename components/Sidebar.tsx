@@ -334,7 +334,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         >
                           <span className="sidebar-nav-icon">{renderIcon(item.icon)}</span>
                           <span className="sidebar-nav-label">{item.label}</span>
-                          {item.badge && <span className="sidebar-nav-badge">{item.badge}</span>}
                         </button>
                       </li>
                     );
@@ -343,16 +342,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             );
           })}
-        </div>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-status-box">
-            <span className="sidebar-status-label">Forecasting Engine</span>
-            <span className="sidebar-status-value">
-              <span className="sidebar-status-pulse" aria-hidden="true"></span>
-              7-Day Rolling Moving Avg
-            </span>
-          </div>
         </div>
       </aside>
     </>

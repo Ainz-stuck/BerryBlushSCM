@@ -3,18 +3,13 @@
 import React, { useState } from "react";
 import { Header } from "@/components/Header";
 import { ROLE_ALLOWED_VIEWS, Sidebar } from "@/components/Sidebar";
-import { HeroBanner } from "@/components/HeroBanner";
 import { KpiCard } from "@/components/KpiCard";
 import { ForecastTable } from "@/components/ForecastTable";
 import { ForecastReviewCard } from "@/components/ForecastReviewCard";
-import { ActionPanel } from "@/components/ActionPanel";
-import { Footer } from "@/components/Footer";
-import { ActionModal } from "@/components/ActionModal";
 import { ModuleDispatcher } from "@/components/modules/ModuleDispatcher";
 import type {
   DashboardWorkspaceData,
   KpiCardItem,
-  PlanningActionItem,
 } from "@/types";
 
 interface DashboardClientProps {
@@ -37,11 +32,12 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
   const handleSelectView = (viewId: string) => {
     if (allowedViews.includes(viewId)) {
       setActiveViewId(viewId);
+      if (typeof window !== "undefined") {
+        window.scrollTo(0, 0);
+      }
     }
   };
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
-  const [activeModalAction, setActiveModalAction] =
-    useState<PlanningActionItem | null>(null);
 
   const totalForecastUnits = workspace.forecasts.reduce(
     (sum, r) => sum + (r.adjusted7dUnits || r.next7dPredictedUnits),
@@ -121,8 +117,6 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
 
   return (
     <div className="app-shell">
-      <div className="editorial-grain-overlay" aria-hidden="true" />
-
       <a href="#main-content" className="skip-link">
         Skip to main planning workspace
       </a>
@@ -147,9 +141,16 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
           workspace.currentUser.role !== "Customer" &&
           workspace.currentUser.role !== "Supplier" ? (
             <>
-              <HeroBanner />
+              <div className="page-heading-bar">
+                <div>
+                  <h1 className="page-heading-title">Demand Forecast</h1>
+                  <p className="page-heading-sub">
+                    7-day moving average from completed orders
+                  </p>
+                </div>
+              </div>
 
-              <section aria-label="Key Performance Indicators" className="animate-entry delay-1">
+              <section aria-label="Key Performance Indicators">
                 <div className="kpi-grid-container">
                   {liveKpiCards.map((card) => (
                     <KpiCard key={card.id} card={card} />
@@ -157,15 +158,11 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
                 </div>
               </section>
 
-              <div className="workspace-split-container animate-entry delay-2">
+              <div className="workspace-split-container">
                 <ForecastTable forecasts={workspace.forecasts} />
-                <ForecastReviewCard workspace={workspace} />
-              </div>
-
-              <div className="animate-entry delay-3">
-                <ActionPanel
+                <ForecastReviewCard
                   workspace={workspace}
-                  onTriggerAction={setActiveModalAction}
+                  onNavigateModule={handleSelectView}
                 />
               </div>
             </>
@@ -180,15 +177,6 @@ export const DashboardClient: React.FC<DashboardClientProps> = ({
           )}
         </main>
       </div>
-
-      <Footer />
-
-      <ActionModal
-        action={activeModalAction}
-        currentRole={workspace.currentUser.role}
-        onClose={() => setActiveModalAction(null)}
-        onNavigateModule={handleSelectView}
-      />
     </div>
   );
 };

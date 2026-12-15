@@ -62,9 +62,8 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="header-right">
           <div
             className="channel-notice-pill"
-            title="Authenticated session backed by Supabase PostgreSQL & Row-Level Security."
+            title="Signed-in role permissions"
           >
-            <span className="notice-dot" aria-hidden="true" />
             <span>{currentUser.role}</span>
           </div>
 

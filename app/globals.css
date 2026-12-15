@@ -58,28 +58,26 @@
   --border-subtle: rgba(28, 21, 20, 0.085);
   --border-strong: rgba(28, 21, 20, 0.16);
 
-  /* Concentric Hardware Bezel Radii */
-  --radius-tray: 26px;
-  --radius-core: 20px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
+  /* Minimalist Radii */
+  --radius-tray: 10px;
+  --radius-core: 10px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
   --radius-xs: 6px;
   --radius-pill: 9999px;
 
-  /* Diffused Ambient Lighting */
-  --shadow-ambient: 0 2px 4px rgba(28, 21, 20, 0.02), 0 14px 34px -12px rgba(28, 21, 20, 0.065);
-  --shadow-hover: 0 4px 8px rgba(28, 21, 20, 0.03), 0 20px 44px -12px rgba(140, 29, 64, 0.09);
-  --shadow-island: 0 6px 24px -6px rgba(28, 21, 20, 0.08), 0 1px 2px rgba(28, 21, 20, 0.03);
-  --shadow-modal: 0 32px 72px -16px rgba(28, 21, 20, 0.24), 0 8px 24px -6px rgba(140, 29, 64, 0.08);
+  /* Crisp Subtle Shadows */
+  --shadow-ambient: 0 1px 2px rgba(28, 21, 20, 0.03);
+  --shadow-hover: 0 2px 6px rgba(28, 21, 20, 0.05);
+  --shadow-island: none;
+  --shadow-modal: 0 18px 48px -12px rgba(28, 21, 20, 0.18), 0 4px 12px -4px rgba(140, 29, 64, 0.06);
 
   /* Custom Fluid Physics Curves */
   --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Font Stacks */
-  --font-sans: var(--font-sans, "Plus Jakarta Sans", system-ui, sans-serif);
-  --font-serif: var(--font-serif, "Cormorant Garamond", Georgia, serif);
-  --font-mono: var(--font-mono, "Geist Mono", ui-monospace, monospace);
+  /* Font variables (--font-sans, --font-serif, --font-mono) come from next/font on <html> */
 
   /* Editorial Chart Palette (Wine-Berry & Semantic Tokens) */
   --chart-1: #8C1D40;
@@ -201,21 +199,21 @@ button {
    ========================================================================== */
 
 .bezel-shell {
-  background-color: var(--bg-bezel-tray);
-  border: 1px solid var(--border-hairline);
+  background-color: transparent;
+  border: none;
   border-radius: var(--radius-tray);
-  padding: 6px;
-  transition: transform 0.45s var(--ease-fluid), box-shadow 0.45s var(--ease-fluid);
+  padding: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .bezel-core {
   background-color: var(--bg-paper);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--border-hairline);
   border-radius: var(--radius-core);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), var(--shadow-ambient);
+  box-shadow: var(--shadow-ambient);
   height: 100%;
   overflow: hidden;
-  transition: border-color 0.35s var(--ease-fluid), box-shadow 0.35s var(--ease-fluid);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .kpi-bezel-shell:hover {
@@ -241,21 +239,20 @@ button {
   position: sticky;
   top: 0;
   z-index: 65;
-  padding: 14px 28px 6px 28px;
-  pointer-events: none;
+  padding: 0;
+  background-color: var(--bg-paper);
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .fluid-island-bar {
-  pointer-events: auto;
-  max-width: 1484px;
+  max-width: 1520px;
+  min-height: 56px;
   margin: 0 auto;
-  padding: 8px 10px 8px 18px;
-  background-color: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-island), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  padding: 8px 24px;
+  background-color: var(--bg-paper);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1713,10 +1710,12 @@ button {
    ========================================================================== */
 
 .module-view-card {
-  background-color: var(--bg-bezel-tray);
+  background-color: var(--bg-paper);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-tray);
-  padding: 6px;
+  box-shadow: var(--shadow-ambient);
+  padding: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1724,8 +1723,8 @@ button {
 
 .module-header-bar {
   background-color: var(--bg-paper);
-  border-radius: var(--radius-core) var(--radius-core) 0 0;
-  padding: 20px 26px;
+  border-radius: 0;
+  padding: 18px 24px;
   border-bottom: 1px solid var(--border-hairline);
   display: flex;
   align-items: center;
@@ -2684,5 +2683,195 @@ button {
   .bb-chart-tab-btn {
     flex: 1;
     padding: 10px 14px;
+  }
+}
+
+/* ==========================================================================
+   Minimalist UI Layer (Berry Blush Palette + Flat Surface System)
+   ========================================================================== */
+
+.editorial-grain-overlay {
+  display: none;
+}
+
+.kpi-bezel-shell:hover {
+  transform: none;
+}
+
+.kpi-bezel-shell:hover .bezel-core {
+  border-color: rgba(140, 29, 64, 0.25);
+  box-shadow: var(--shadow-hover);
+}
+
+.kpi-bezel-core {
+  padding: 18px 20px;
+}
+
+.modal-bezel-shell,
+.override-bezel-shell,
+.login-bezel-shell {
+  background-color: transparent;
+  border: none;
+  border-radius: var(--radius-tray);
+  padding: 0;
+}
+
+.modal-bezel-core,
+.override-bezel-core,
+.login-bezel-core {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-tray);
+  box-shadow: var(--shadow-modal);
+}
+
+.sidebar-nav-btn {
+  border-radius: var(--radius-sm);
+  border-left: 2px solid transparent;
+  padding: 9px 12px;
+}
+
+.sidebar-nav-btn.active {
+  border-left-color: var(--color-berry);
+  background-color: var(--color-berry-soft);
+}
+
+.mode-toggle-btn,
+.module-search-input,
+.mini-action-btn,
+.btn-cancel,
+.modal-primary-btn,
+.signout-pill-btn {
+  border-radius: var(--radius-sm);
+}
+
+.panel-title,
+.module-header-title,
+.module-item-title,
+.recipe-title-h3,
+.supplier-name,
+.modal-title,
+.override-modal-title {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+}
+
+.recipes-grid,
+.suppliers-grid {
+  border-radius: 0;
+}
+
+.page-heading-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.page-heading-title {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.page-heading-sub {
+  font-size: 13px;
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+.minimal-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+}
+
+.minimal-tab-btn {
+  padding: 6px 14px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background-color: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.minimal-tab-btn:hover {
+  color: var(--ink-primary);
+}
+
+.minimal-tab-btn.active {
+  background-color: var(--bg-paper);
+  color: var(--color-berry);
+  box-shadow: 0 1px 2px rgba(28, 21, 20, 0.06);
+}
+
+.quick-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.quick-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-berry);
+  background-color: var(--color-berry-soft);
+  border: 1px solid rgba(140, 29, 64, 0.14);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.quick-link-btn:hover {
+  background-color: rgba(140, 29, 64, 0.12);
+  border-color: rgba(140, 29, 64, 0.28);
+}
+
+@media (max-width: 1024px) {
+  .fluid-island-wrap {
+    padding: 0;
+  }
+  .sidebar-container {
+    background-color: var(--bg-paper);
+  }
+}
+
+@media (max-width: 768px) {
+  .fluid-island-wrap {
+    padding: 0;
+  }
+  .fluid-island-bar {
+    border-radius: 0;
+    padding: 8px 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .bezel-shell,
+  .bezel-core,
+  .module-view-card {
+    border-radius: 8px;
   }
 }

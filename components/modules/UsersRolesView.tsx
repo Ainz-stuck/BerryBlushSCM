@@ -80,10 +80,10 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
               <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
               <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
-            Users &amp; Role-Based Access Control
+            Team &amp; Roles
           </h2>
           <span className="module-header-subtitle">
-            Authenticated staff, supplier, and customer profiles enforced by PostgreSQL RLS
+            Manage staff, supplier, and customer accounts
           </span>
         </div>
         <div className="module-header-actions" style={{ flexWrap: "wrap" }}>

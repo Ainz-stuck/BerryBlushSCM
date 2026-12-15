@@ -15,19 +15,18 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({ forecasts }) => {
   );
 
   return (
-    <section className="bezel-shell" aria-label="Product Demand Forecast Table">
-      <div className="bezel-core forecast-table-core">
-        <div className="panel-header-bar">
-          <div className="panel-header-titles">
-            <h2 className="panel-title">Product Demand Forecast</h2>
-            <span className="panel-subtitle">
-              Derived from valid completed orders grouped by product and date (cancellations excluded)
-            </span>
-          </div>
-          <span className="editorial-tag-pill">
-            {totalNext7d} Units Horizon
+    <section className="bezel-core forecast-table-core" aria-label="Product Demand Forecast Table">
+      <div className="panel-header-bar">
+        <div className="panel-header-titles">
+          <h2 className="panel-title">Product Demand Forecast</h2>
+          <span className="panel-subtitle">
+            Completed orders grouped by product (cancellations excluded)
           </span>
         </div>
+        <span className="editorial-tag-pill">
+          {totalNext7d} Units Next 7d
+        </span>
+      </div>
 
         <DemandForecastBarChart forecasts={forecasts} />
 
@@ -67,23 +66,6 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({ forecasts }) => {
             </tbody>
           </table>
         </div>
-
-        <div className="table-formula-footnote">
-          <div className="table-status-indicator">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" aria-hidden="true">
-              <circle cx="12" cy="12" r="9.5" />
-              <line x1="12" y1="16" x2="12" y2="12" />
-              <circle cx="12" cy="8.2" r="0.6" fill="currentColor" />
-            </svg>
-            <span className="footnote-formula-text">
-              <strong>7-day moving-average demand</strong> = Total completed cups sold in last 7 days &divide; 7
-            </span>
-          </div>
-          <span className="footnote-data-status">
-            Live PostgreSQL Query (* promo override active)
-          </span>
-        </div>
-      </div>
     </section>
   );
 };

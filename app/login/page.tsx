@@ -25,10 +25,7 @@ export default function LoginPage() {
 
   return (
     <div className="login-shell">
-      <div className="editorial-grain-overlay" aria-hidden="true" />
-
-      <div className="bezel-shell login-bezel-shell">
-        <div className="bezel-core login-bezel-core">
+      <div className="bezel-core login-bezel-core">
           <div className="login-brand-row">
             <div className="brand-logo-mark" aria-hidden="true">
               <svg
@@ -174,6 +171,5 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
-    </div>
   );
 }

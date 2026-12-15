@@ -42,10 +42,10 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
               <circle cx="12" cy="12" r="9.5" />
               <polyline points="12 7 12 12 15.5 14" />
             </svg>
-            Completed Sales History
+            Sales History
           </h2>
           <span className="module-header-subtitle">
-            Valid fulfilled orders from PostgreSQL (cancelled requests excluded from 7-day average)
+            Completed sales driving the 7-day average
             {workspace.orders.length >= 200 ? " · Showing latest 200 orders" : ""}
           </span>
         </div>

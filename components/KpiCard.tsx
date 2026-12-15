@@ -59,30 +59,25 @@ export const KpiCard: React.FC<KpiCardProps> = ({ card }) => {
   };
 
   return (
-    <article className="bezel-shell kpi-bezel-shell" aria-label={card.title}>
-      <div className="bezel-core kpi-bezel-core">
-        <div className="kpi-card-top">
-          <div className="kpi-title-group">
-            <span className="kpi-title">{card.title}</span>
-            <span className="kpi-subtitle">{card.subtitle}</span>
-          </div>
-          <div className="kpi-icon-ring">{renderIcon(card.iconType)}</div>
+    <article
+      className="bezel-core kpi-bezel-core"
+      aria-label={card.title}
+      title={card.formulaBadge ? `Formula: ${card.formulaBadge}` : undefined}
+    >
+      <div className="kpi-card-top">
+        <div className="kpi-title-group">
+          <span className="kpi-title">{card.title}</span>
+          <span className="kpi-subtitle">{card.subtitle}</span>
         </div>
+        <div className="kpi-icon-ring">{renderIcon(card.iconType)}</div>
+      </div>
 
-        <div className="kpi-metric-row">
-          <span className="kpi-value-placeholder">{card.value}</span>
-        </div>
+      <div className="kpi-metric-row">
+        <span className="kpi-value-placeholder">{card.value}</span>
+      </div>
 
-        <div className="kpi-footer-meta">
-          <span
-            className={`status-pill status-${card.badgeType}`}
-            title={card.formulaBadge ? `Formula: ${card.formulaBadge}` : undefined}
-          >
-            <span className="status-dot" aria-hidden="true" />
-            {card.formulaBadge || card.badgeText}
-          </span>
-          <p className="kpi-metric-detail">{card.metricDetail}</p>
-        </div>
+      <div className="kpi-footer-meta">
+        <p className="kpi-metric-detail">{card.metricDetail}</p>
       </div>
     </article>
   );

@@ -40,10 +40,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <rect x="14" y="14" width="7" height="7" rx="1.5" />
               <rect x="3" y="14" width="7" height="7" rx="1.5" />
             </svg>
-            Operations Overview
+            Overview
           </h2>
           <span className="module-header-subtitle">
-            Live database summary across active customer orders, ingredient reserves &amp; inbound POs
+            Quick snapshot of demand, open orders, and stock health
           </span>
         </div>
 

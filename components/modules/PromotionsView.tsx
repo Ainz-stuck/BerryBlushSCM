@@ -139,10 +139,10 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
               <line x1="8" y1="2" x2="8" y2="6" />
               <line x1="3" y1="10" x2="21" y2="10" />
             </svg>
-            Promotions &amp; Calendar Overrides
+            Events &amp; Promos
           </h2>
           <span className="module-header-subtitle">
-            School festivals, holidays, and approved planner surge multipliers
+            School events, holidays, and forecast multipliers
           </span>
         </div>
 

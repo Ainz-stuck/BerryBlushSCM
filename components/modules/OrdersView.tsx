@@ -124,10 +124,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
               <circle cx="18.5" cy="20" r="1.2" />
               <path d="M2.5 3h2.2l2.4 11.5a1.5 1.5 0 0 0 1.5 1.2h9.6a1.5 1.5 0 0 0 1.4-1.1l1.5-6.6H6" />
             </svg>
-            Customer Orders &amp; Atomic BOM Reservations
+            Orders
           </h2>
           <span className="module-header-subtitle">
-            Validating live recipe materials before atomic reservation, deduction, and fulfillment
+            Check recipe stock availability and update order fulfillment
           </span>
         </div>
 

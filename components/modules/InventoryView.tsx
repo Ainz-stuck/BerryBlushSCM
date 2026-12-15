@@ -18,6 +18,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
   const [isPending, startTransition] = useTransition();
   const [filterCategory, setFilterCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<"levels" | "history">("levels");
   const [panelMode, setPanelMode] = useState<"none" | "material" | "adjust">("none");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -174,10 +175,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
               <path d="m3.3 7 8.7 5 8.7-5" />
               <path d="M12 22V12" />
             </svg>
-            Inventory &amp; Stock Ledger
+            Inventory
           </h2>
           <span className="module-header-subtitle">
-            On-hand, confirmed order reservations, available counts &amp; immutable stock movement audit logs
+            Track on-hand stock, reserved ingredients, and adjustment history
           </span>
         </div>
 
@@ -230,6 +231,27 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
       </div>
 
       <div className="module-content-body module-list-stack">
+        <div className="minimal-tabs" role="tablist" aria-label="Inventory views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "levels"}
+            className={`minimal-tab-btn ${activeTab === "levels" ? "active" : ""}`}
+            onClick={() => setActiveTab("levels")}
+          >
+            Stock Levels
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "history"}
+            className={`minimal-tab-btn ${activeTab === "history" ? "active" : ""}`}
+            onClick={() => setActiveTab("history")}
+          >
+            Stock History
+          </button>
+        </div>
+
         {feedback && <div className="inline-feedback-banner">{feedback}</div>}
 
         {panelMode === "material" && (
@@ -372,9 +394,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
           </form>
         )}
 
-        <div className="forecast-table-card">
-          <div className="table-wrapper">
-            <table className="forecast-table" aria-label="Inventory Stock Levels">
+        {activeTab === "levels" && (
+          <div className="forecast-table-card">
+            <div className="table-wrapper">
+              <table className="forecast-table" aria-label="Inventory Stock Levels">
               <thead>
                 <tr>
                   <th>SKU</th>
@@ -440,45 +463,47 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
               </tbody>
             </table>
           </div>
-        </div>
+          </div>
+        )}
 
-        {/* Recent Immutable Stock Movements */}
-        <div className="forecast-table-card">
-          <div className="panel-header-bar">
-            <div className="panel-header-titles">
-              <h3 className="panel-title" style={{ fontSize: "18px" }}>Recent Stock Movements Audit Log</h3>
-              <span className="panel-subtitle">Append-only ledger updated inside atomic database transactions</span>
+        {activeTab === "history" && (
+          <div className="forecast-table-card">
+            <div className="panel-header-bar">
+              <div className="panel-header-titles">
+                <h3 className="panel-title" style={{ fontSize: "16px" }}>Stock History</h3>
+                <span className="panel-subtitle">Recorded stock additions, deductions, and spoilage</span>
+              </div>
+            </div>
+            <div className="table-wrapper">
+              <table className="forecast-table" aria-label="Stock Movements Ledger">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Material</th>
+                    <th>Type</th>
+                    <th className="col-metric">Delta</th>
+                    <th className="col-metric">On-Hand After</th>
+                    <th>Audit Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {workspace.stockMovements.slice(0, 12).map((sm) => (
+                    <tr key={sm.id}>
+                      <td style={{ fontSize: "11.5px" }}>{new Date(sm.createdAt).toLocaleString()}</td>
+                      <td><strong>{sm.materialName}</strong></td>
+                      <td><span className="editorial-tag-pill">{sm.movementType}</span></td>
+                      <td className="metric-cell-value tabular-figure">
+                        {sm.qtyDelta > 0 ? `+${sm.qtyDelta}` : sm.qtyDelta} {sm.materialUnit}
+                      </td>
+                      <td className="metric-cell-value tabular-figure">{sm.onHandAfter} {sm.materialUnit}</td>
+                      <td style={{ fontSize: "12px", color: "var(--ink-secondary)" }}>{sm.note ?? "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
-          <div className="table-wrapper">
-            <table className="forecast-table" aria-label="Stock Movements Ledger">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Material</th>
-                  <th>Type</th>
-                  <th className="col-metric">Delta</th>
-                  <th className="col-metric">On-Hand After</th>
-                  <th>Audit Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {workspace.stockMovements.slice(0, 12).map((sm) => (
-                  <tr key={sm.id}>
-                    <td style={{ fontSize: "11.5px" }}>{new Date(sm.createdAt).toLocaleString()}</td>
-                    <td><strong>{sm.materialName}</strong></td>
-                    <td><span className="editorial-tag-pill">{sm.movementType}</span></td>
-                    <td className="metric-cell-value tabular-figure">
-                      {sm.qtyDelta > 0 ? `+${sm.qtyDelta}` : sm.qtyDelta} {sm.materialUnit}
-                    </td>
-                    <td className="metric-cell-value tabular-figure">{sm.onHandAfter} {sm.materialUnit}</td>
-                    <td style={{ fontSize: "12px", color: "var(--ink-secondary)" }}>{sm.note ?? "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

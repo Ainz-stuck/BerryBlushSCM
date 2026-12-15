@@ -206,12 +206,12 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
               <line x1="16" y1="13" x2="8" y2="13" />
               <line x1="16" y1="17" x2="8" y2="17" />
             </svg>
-            Purchase Orders &amp; Partial Receiving
+            Purchase Orders
           </h2>
           <span className="module-header-subtitle">
             {role === "Supplier"
-              ? "Supplier-scoped replenishment queue & dispatch confirmations"
-              : "Advisory shortage replenishment, approvals & partial/full dock receiving"}
+              ? "Assigned replenishment orders and dispatch updates"
+              : "Order shortage replenishment and log deliveries"}
           </span>
         </div>
 
