@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { DashboardWorkspaceData } from "@/types";
+import { MaterialCoverageBarChart } from "@/components/charts/MaterialCoverageBarChart";
 
 interface ReportsViewProps {
   workspace: DashboardWorkspaceData;
@@ -129,6 +130,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ workspace }) => {
               <span className="panel-subtitle">Required &minus; (On-Hand &minus; Reserved + Incoming POs)</span>
             </div>
           </div>
+          <MaterialCoverageBarChart gaps={workspace.materialGaps} />
           <div className="table-wrapper">
             <table className="forecast-table" aria-label="Material Supply Gap Report">
               <thead>

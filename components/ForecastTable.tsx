@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { DemandForecastRow } from "@/types";
+import { DemandForecastBarChart } from "@/components/charts/DemandForecastBarChart";
 
 interface ForecastTableProps {
   forecasts: DemandForecastRow[];
@@ -27,6 +28,8 @@ export const ForecastTable: React.FC<ForecastTableProps> = ({ forecasts }) => {
             {totalNext7d} Units Horizon
           </span>
         </div>
+
+        <DemandForecastBarChart forecasts={forecasts} />
 
         <div className="table-wrapper">
           <table className="forecast-table" aria-label="Product Demand Forecast Table">

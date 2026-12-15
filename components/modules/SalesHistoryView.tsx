@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import type { DashboardWorkspaceData } from "@/types";
+import { SalesAnalyticsCharts } from "@/components/charts/SalesAnalyticsCharts";
 
 interface SalesHistoryViewProps {
   workspace: DashboardWorkspaceData;
@@ -109,6 +110,13 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             <span className="overview-stat-sub">Never counted toward forecast averages</span>
           </div>
         </div>
+
+        <SalesAnalyticsCharts
+          validCompleted={validCompleted}
+          filteredSales={filteredSales}
+          totalUnits={totalUnits}
+          totalRev={totalRev}
+        />
 
         <div className="forecast-table-card">
           <div className="table-wrapper">
