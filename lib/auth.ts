@@ -1,7 +1,9 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthenticatedUser, StaffRoleType } from "@/types";
 
-export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> {
+export const getAuthenticatedUser = cache(
+  async (): Promise<AuthenticatedUser | null> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -69,7 +71,7 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     supplierId: null,
     department: "Customer Portal",
   };
-}
+});
 
 export async function requireRole(
   allowedRoles: readonly StaffRoleType[]

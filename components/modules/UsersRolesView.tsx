@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DashboardWorkspaceData, StaffUserRecord } from "@/types";
 import { updateUserRoleAction } from "@/app/actions/scm";
+import { formatManilaDateTime } from "@/lib/dates";
 
 interface UsersRolesViewProps {
   workspace: DashboardWorkspaceData;
@@ -188,7 +189,7 @@ export const UsersRolesView: React.FC<UsersRolesViewProps> = ({
                       </span>
                       <div style={{ fontSize: "10.5px", color: "var(--ink-muted)", marginTop: "3px" }}>
                         {user.lastLoginAt
-                          ? `Last login: ${new Date(user.lastLoginAt).toLocaleString()}`
+                          ? `Last login: ${formatManilaDateTime(user.lastLoginAt)}`
                           : "No login yet"}
                       </div>
                     </td>

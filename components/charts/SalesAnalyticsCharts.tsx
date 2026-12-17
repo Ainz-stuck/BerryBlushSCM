@@ -9,6 +9,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { formatManilaIsoDate } from "@/lib/dates";
 
 interface SalesAnalyticsChartsProps {
   validCompleted: OrderRecord[];
@@ -35,10 +36,6 @@ const channelConfig = {
   },
 } satisfies ChartConfig;
 
-const manilaDateFmt = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Manila",
-});
-
 const shortDateFmt = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -60,7 +57,7 @@ export const SalesAnalyticsCharts: React.FC<SalesAnalyticsChartsProps> = ({
     >();
     for (const order of filteredSales) {
       const ts = new Date(order.fulfilledAt ?? order.createdAt);
-      const dateKey = manilaDateFmt.format(ts);
+      const dateKey = formatManilaIsoDate(ts);
       const prev = byDate.get(dateKey) ?? {
         dateKey,
         label: shortDateFmt.format(ts),

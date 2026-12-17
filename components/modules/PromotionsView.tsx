@@ -258,7 +258,7 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
                 <div className="module-item-surge-val">{promo.surgeMultiplier.toFixed(2)}x</div>
                 {(canManage || canApplyOverride) && (
                   <div className="row-actions-wrap" style={{ marginTop: "6px", justifyContent: "flex-end" }}>
-                    {canApplyOverride && !isApplied && (
+                    {canApplyOverride && !isApplied && promo.status !== "Archived" && (
                       <button
                         type="button"
                         disabled={isPending}

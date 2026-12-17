@@ -35,6 +35,7 @@ let tempProdId = null;
 const createdOrderIds = [];
 let reservedOrderId = null;
 const createdPoIds = [];
+const createdPromoIds = [];
 let creamMatId = null;
 let receivedCreamQty = 0;
 
@@ -308,6 +309,58 @@ try {
   assert.equal(cancelPoErr, null, cancelPoErr?.message);
   assert.equal(cancelPoRows?.[0]?.status, "Cancelled");
 
+  // 4b. Verify 0009 RLS & stock mutation guards (PO items, direct order insert, direct stock edit, user PII isolation, archived promo)
+  const { data: tamperedPoItems, error: tamperPoItemsErr } = await purchasingClient
+    .from("purchase_order_items")
+    .update({ ordered_qty: 999 })
+    .eq("po_id", poRow.id)
+    .select("id");
+  assert.ok(
+    tamperPoItemsErr || (tamperedPoItems ?? []).length === 0,
+    "Purchasing Staff must not directly modify purchase_order_items"
+  );
+
+  const { roleClient: orderStaffClient } = await createEphemeralClient("Order Staff", "ordstaff");
+  const { error: directOrderInsertErr } = await orderStaffClient.from("orders").insert({
+    order_code: `FAKE-${tempId}`,
+    customer_name: "Bypass Attempt",
+    channel: "Instagram",
+    status: "Fulfilled",
+    total_amount: 0,
+  });
+  assert.ok(directOrderInsertErr, "Order Staff must not directly insert into orders table");
+
+  const { data: leakedUsers } = await orderStaffClient.from("users").select("id");
+  assert.equal((leakedUsers ?? []).length, 1, "Order Staff must only read their own users row");
+
+  const { roleClient: invStaffClient } = await createEphemeralClient("Inventory Staff", "invstaff");
+  const { error: directStockUpdateErr } = await invStaffClient
+    .from("materials")
+    .update({ on_hand_qty: 9999 })
+    .eq("id", creamMatId);
+  assert.ok(directStockUpdateErr, "Inventory Staff must not directly mutate on_hand_qty");
+
+  const { data: archivedPromo, error: archPromoErr } = await client
+    .from("promotions")
+    .insert({
+      event_name: `Archived Test ${tempId}`,
+      start_date: "2026-01-01",
+      end_date: "2026-01-02",
+      surge_multiplier: 1.5,
+      status: "Archived",
+    })
+    .select("id")
+    .single();
+  assert.equal(archPromoErr, null, archPromoErr?.message);
+  createdPromoIds.push(archivedPromo.id);
+
+  const { error: applyArchErr } = await client.rpc("recompute_demand_forecasts", {
+    p_promo_id: archivedPromo.id,
+    p_clear_promo: false,
+  });
+  assert.ok(applyArchErr, "Archived promotion must be rejected by recompute_demand_forecasts");
+  assert.match(applyArchErr.message, /Archived promotions cannot be applied/i);
+
   const { roleClient: customerClient } = await createEphemeralClient("Customer", "cust");
   const { data: otherOrders } = await customerClient
     .from("orders")
@@ -409,6 +462,9 @@ try {
   if (createdPoIds.length > 0) {
     await admin.from("stock_movements").delete().in("reference_id", createdPoIds);
     await admin.from("purchase_orders").delete().in("id", createdPoIds);
+  }
+  if (createdPromoIds.length > 0) {
+    await admin.from("promotions").delete().in("id", createdPromoIds);
   }
   if (tempProdId) {
     await admin.from("products").delete().eq("id", tempProdId);

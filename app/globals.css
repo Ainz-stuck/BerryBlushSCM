@@ -343,13 +343,6 @@ button {
   color: var(--ink-secondary);
 }
 
-.notice-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--color-berry);
-}
-
 .role-switcher-pill {
   position: relative;
   display: inline-flex;
@@ -379,32 +372,6 @@ button {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.role-select {
-  appearance: none;
-  background: transparent;
-  border: none;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-primary);
-  padding-right: 18px;
-  cursor: pointer;
-  outline: none;
-  min-height: 30px;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.role-arrow {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  color: var(--ink-muted);
-  display: flex;
 }
 
 /* ==========================================================================
@@ -890,27 +857,6 @@ button {
   color: var(--ink-muted);
 }
 
-.param-title-with-tooltip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.param-tooltip-trigger {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9.5px;
-  font-weight: 700;
-  background-color: var(--bg-bezel-tray);
-  color: var(--ink-secondary);
-  border: 1px solid var(--border-hairline);
-  cursor: help;
-}
-
 .param-value-box {
   background-color: var(--bg-paper-subtle);
   border: 1px solid var(--border-hairline);
@@ -936,12 +882,6 @@ button {
   background-color: var(--semantic-amber-bg);
   border-color: var(--semantic-amber-border);
   color: var(--semantic-amber);
-}
-
-.param-value-sub {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-muted);
 }
 
 .param-secondary-action-btn {
@@ -976,12 +916,6 @@ button {
 .data-quality-title {
   font-weight: 600;
   font-size: 12.5px;
-}
-
-.param-helper-text {
-  font-size: 11.5px;
-  color: var(--ink-muted);
-  line-height: 1.45;
 }
 
 .materials-grid {
@@ -1034,7 +968,6 @@ button {
   padding: 18px;
 }
 
-.modal-content,
 .override-modal-dialog {
   max-width: 540px;
   width: 100%;
@@ -1044,7 +977,6 @@ button {
   flex-direction: column;
 }
 
-.modal-header,
 .override-modal-header {
   padding: 20px 24px;
   border-bottom: 1px solid var(--border-hairline);
@@ -1054,26 +986,6 @@ button {
   gap: 12px;
 }
 
-.modal-title-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.modal-icon-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background-color: var(--color-berry-soft);
-  border: 1px solid var(--color-berry-border);
-  color: var(--color-berry);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.modal-title,
 .override-modal-title {
   font-family: var(--font-sans);
   font-size: 19px;
@@ -1083,7 +995,6 @@ button {
   line-height: 1.2;
 }
 
-.modal-eyebrow-sub,
 .override-modal-sub {
   font-size: 11.5px;
   color: var(--ink-muted);
@@ -1108,7 +1019,6 @@ button {
   transform: rotate(90deg);
 }
 
-.modal-body,
 .override-modal-body {
   padding: 20px 24px;
   display: flex;
@@ -1116,66 +1026,6 @@ button {
   gap: 14px;
   max-height: 68dvh;
   overflow-y: auto;
-}
-
-.modal-detail-text {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink-secondary);
-}
-
-.modal-checklist-card {
-  background-color: var(--bg-paper-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.modal-checklist-title {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--color-berry);
-}
-
-.modal-checklist-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--ink-primary);
-}
-
-.modal-check-bullet {
-  color: var(--color-berry);
-}
-
-.modal-operator-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background-color: var(--color-berry-tint);
-  border: 1px solid var(--color-berry-border);
-  font-size: 11.5px;
-  color: var(--ink-secondary);
-}
-
-.override-notice-box {
-  background-color: var(--semantic-amber-bg);
-  border: 1px solid var(--semantic-amber-border);
-  border-radius: var(--radius-sm);
-  padding: 10px 14px;
-  font-size: 12px;
-  color: var(--semantic-amber);
-  line-height: 1.45;
 }
 
 .override-events-list {
@@ -1231,7 +1081,6 @@ button {
   color: var(--ink-secondary);
 }
 
-.modal-footer,
 .override-modal-footer {
   padding: 14px 24px;
   border-top: 1px solid var(--border-hairline);
@@ -1240,11 +1089,6 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-}
-
-.modal-status-label {
-  font-size: 11.5px;
-  color: var(--ink-muted);
 }
 
 .btn-cancel {
@@ -1498,37 +1342,11 @@ button {
   min-width: 140px;
 }
 
-.module-item-surge-val,
-.report-metric-val {
+.module-item-surge-val {
   font-family: var(--font-mono);
   font-size: 20px;
   font-weight: 700;
   color: var(--color-berry);
-}
-
-.module-item-sub,
-.report-metric-bench {
-  font-size: 11.5px;
-  color: var(--ink-muted);
-}
-
-.report-metrics-strip {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  text-align: right;
-  flex-wrap: wrap;
-}
-
-.report-metric-col {
-  display: flex;
-  flex-direction: column;
-}
-
-.report-metric-variance {
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--semantic-emerald);
 }
 
 .recipes-grid,
@@ -1748,8 +1566,7 @@ button {
     width: 100%;
   }
 
-  .module-item-stats,
-  .report-metrics-strip {
+  .module-item-stats {
     width: 100%;
     text-align: left;
     justify-content: space-between;
@@ -1767,11 +1584,6 @@ button {
 
   .brand-wordmark {
     font-size: 18px;
-  }
-
-  .role-select {
-    max-width: 142px;
-    font-size: 11.5px;
   }
 
   .bezel-core,

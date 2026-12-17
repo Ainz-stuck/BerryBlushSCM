@@ -19,14 +19,19 @@ import type {
 } from "@/types";
 import { INTERNAL_STAFF_ROLES } from "@/lib/auth";
 import { manilaDateDaysFromNow } from "@/lib/dates";
+import { computeMaterialGaps } from "@/lib/planning";
 
 export async function loadDashboardWorkspace(
   currentUser: AuthenticatedUser
 ): Promise<DashboardWorkspaceData> {
   const supabase = await createClient();
   const isStaff = INTERNAL_STAFF_ROLES.includes(currentUser.role);
+  const canViewUsers = ["Administrator", "Owner / Demand Planner"].includes(
+    currentUser.role
+  );
   const isCustomer = currentUser.role === "Customer";
   const isSupplier = currentUser.role === "Supplier";
+  const todayManilaStr = manilaDateDaysFromNow(0);
   const horizonEndStr = manilaDateDaysFromNow(7);
 
   const [
@@ -105,7 +110,7 @@ export async function loadDashboardWorkspace(
     isStaff
       ? supabase.rpc("get_report_totals")
       : Promise.resolve({ data: null, error: null }),
-    isStaff
+    canViewUsers
       ? supabase
           .from("users")
           .select("*, roles(id, name, scope_description)")
@@ -183,7 +188,6 @@ export async function loadDashboardWorkspace(
       maxCapacity: Number(m.max_capacity),
       unitCost: Number(m.unit_cost),
       shelfLifeDays: m.shelf_life_days,
-      expiryDate: m.expiry_date,
       batchNumber: m.batch_number,
       supplierId: m.supplier_id,
       supplierName: (supJoin as { vendor_name?: string } | null)?.vendor_name ?? null,
@@ -318,7 +322,17 @@ export async function loadDashboardWorkspace(
     };
   });
 
-  const latestForecastDate = forecastsRes.data?.forecast_date ?? null;
+  let latestForecastDate = forecastsRes.data?.forecast_date ?? null;
+  if (isStaff && latestForecastDate !== todayManilaStr) {
+    const { error: recomputeErr } = await supabase.rpc("recompute_demand_forecasts", {
+      p_promo_id: null,
+      p_clear_promo: false,
+    });
+    if (recomputeErr) {
+      throw new Error(`Failed to refresh demand forecast: ${recomputeErr.message}`);
+    }
+    latestForecastDate = todayManilaStr;
+  }
   type DbForecastRow = {
     product_id: string;
     operating_days_count?: number;
@@ -431,71 +445,13 @@ export async function loadDashboardWorkspace(
     ? `${activePromo.eventName} (${activePromo.surgeMultiplier.toFixed(2)}x)`
     : null;
 
-  // Compute live Material Gaps: Required (forecast * BOM) vs Projected Available (OnHand - Reserved + Expected PO Receipts)
-  const requiredByMaterial = new Map<string, number>();
-  for (const fc of forecasts) {
-    const group = recipes.find((r) => r.product.id === fc.productId);
-    if (!group) continue;
-    for (const item of group.items) {
-      const prev = requiredByMaterial.get(item.materialId) ?? 0;
-      requiredByMaterial.set(item.materialId, prev + fc.adjusted7dUnits * item.qtyPerCup);
-    }
-  }
-
-  const incomingByMaterial = new Map<string, number>();
-  for (const po of openInboundPosRes.data ?? []) {
-    if (po.expected_delivery && po.expected_delivery > horizonEndStr) continue;
-    for (const item of po.purchase_order_items ?? []) {
-      const remaining = Math.max(
-        0,
-        Number(item.ordered_qty) - Number(item.received_qty)
-      );
-      if (remaining > 0) {
-        incomingByMaterial.set(
-          item.material_id,
-          (incomingByMaterial.get(item.material_id) ?? 0) + remaining
-        );
-      }
-    }
-  }
-
-  const materialGaps: MaterialGapRow[] = materials.map((mat) => {
-    const requiredQty = Number((requiredByMaterial.get(mat.id) ?? 0).toFixed(3));
-    const incomingPoQty = Number((incomingByMaterial.get(mat.id) ?? 0).toFixed(3));
-    const projectedAvailableQty = Number(
-      (mat.onHandQty - mat.reservedQty + incomingPoQty).toFixed(3)
-    );
-    const shortageQty = Number(Math.max(0, requiredQty - projectedAvailableQty).toFixed(3));
-    const sup = suppliers.find((s) => s.id === mat.supplierId);
-    const moq = sup?.minimumOrderQty ?? 0;
-    const advisoryOrderQty =
-      shortageQty > 0 ? Number(Math.max(shortageQty, moq).toFixed(3)) : 0;
-    const leadDays = sup?.leadTimeDays ?? null;
-    const dailyNeed = requiredQty / 7;
-    const daysOfCover = dailyNeed > 0 ? projectedAvailableQty / dailyNeed : Infinity;
-    const lateRisk = Boolean(
-      shortageQty > 0 && leadDays !== null && leadDays >= daysOfCover
-    );
-
-    return {
-      materialId: mat.id,
-      materialName: mat.name,
-      unit: mat.unit,
-      supplierId: mat.supplierId,
-      supplierName: sup?.vendorName ?? null,
-      supplierLeadTimeDays: leadDays,
-      minimumOrderQty: moq,
-      unitCost: mat.unitCost,
-      requiredQty,
-      onHandQty: mat.onHandQty,
-      reservedQty: mat.reservedQty,
-      incomingPoQty,
-      projectedAvailableQty,
-      shortageQty,
-      shelfLifeDays: mat.shelfLifeDays,
-      advisoryOrderQty,
-      lateRisk,
-    };
+  const materialGaps: MaterialGapRow[] = computeMaterialGaps({
+    forecasts,
+    recipes,
+    materials,
+    suppliers,
+    openInboundPos: openInboundPosRes.data ?? [],
+    horizonEndStr,
   });
 
   const users: StaffUserRecord[] = (usersRes.data ?? []).map((u) => {

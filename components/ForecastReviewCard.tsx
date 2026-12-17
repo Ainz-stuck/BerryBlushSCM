@@ -197,7 +197,9 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
               )}
 
               <div className="override-events-list">
-                {workspace.promotions.map((promo) => (
+                {workspace.promotions
+                  .filter((promo) => promo.status !== "Archived")
+                  .map((promo) => (
                   <button
                     key={promo.id}
                     type="button"
@@ -219,6 +221,9 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
                     )}
                   </button>
                 ))}
+                {workspace.promotions.every((promo) => promo.status === "Archived") && (
+                  <p className="override-desc-text">No active or upcoming promotions available.</p>
+                )}
               </div>
             </div>
 

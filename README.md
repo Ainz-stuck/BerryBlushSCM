@@ -8,7 +8,7 @@ Next.js 16 + Supabase PostgreSQL 17 supply chain and order management system for
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` *(local CLI user seeding only; never exposed to the browser)*
-2. Apply all SQL migrations in numeric order (`supabase/migrations/0001_schema.sql` through `0008_audit_security_and_state_guards.sql`), then run `supabase/seed.sql`.
+2. Apply all SQL migrations in numeric order (`supabase/migrations/0001_schema.sql` through `0009_rls_stock_guard_and_planning_fixes.sql`), then run `supabase/seed.sql`.
 3. Seed all 7 role accounts (zero passwords embedded in UI code):
    ```bash
    SEED_USER_PASSWORD="YourDemoPassword" npm run db:seed-users

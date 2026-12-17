@@ -8,6 +8,7 @@ import {
   deleteMaterialAction,
   upsertMaterialAction,
 } from "@/app/actions/scm";
+import { formatManilaDateTime } from "@/lib/dates";
 
 interface InventoryViewProps {
   workspace: DashboardWorkspaceData;
@@ -493,7 +494,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({ workspace }) => {
                 <tbody>
                   {workspace.stockMovements.slice(0, 12).map((sm) => (
                     <tr key={sm.id}>
-                      <td style={{ fontSize: "11.5px" }}>{new Date(sm.createdAt).toLocaleString()}</td>
+                      <td style={{ fontSize: "11.5px" }}>{formatManilaDateTime(sm.createdAt)}</td>
                       <td><strong>{sm.materialName}</strong></td>
                       <td><span className="editorial-tag-pill">{sm.movementType}</span></td>
                       <td className="metric-cell-value tabular-figure">

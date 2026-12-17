@@ -74,7 +74,6 @@ export interface MaterialRecord {
   maxCapacity: number;
   unitCost: number;
   shelfLifeDays: number | null;
-  expiryDate: string | null;
   batchNumber: string | null;
   supplierId: string | null;
   supplierName: string | null;

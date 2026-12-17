@@ -68,6 +68,15 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
   const canAcknowledgeDispatch = canManagePos || role === "Supplier";
 
   const advisories = workspace.materialGaps.filter((g) => g.shortageQty > 0);
+  const pendingPoByMaterial = new Map<string, string>();
+  for (const po of workspace.purchaseOrders) {
+    if (po.status !== "Pending Approval") continue;
+    for (const item of po.items) {
+      if (!pendingPoByMaterial.has(item.materialId)) {
+        pendingPoByMaterial.set(item.materialId, po.poNumber);
+      }
+    }
+  }
 
   const q = searchQuery.trim().toLowerCase();
   const filteredPos = workspace.purchaseOrders.filter((po) => {
@@ -270,7 +279,9 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {advisories.map((gap) => (
+              {advisories.map((gap) => {
+                const pendingPoNumber = pendingPoByMaterial.get(gap.materialId);
+                return (
                 <div key={gap.materialId} className="param-value-box">
                   <div>
                     <strong>{gap.materialName}</strong> &mdash; Short {gap.shortageQty} {gap.unit}
@@ -279,16 +290,23 @@ export const PurchaseOrdersView: React.FC<PurchaseOrdersViewProps> = ({
                       {gap.lateRisk ? " · Lead-time risk!" : ""})
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="mini-action-btn is-berry"
-                    disabled={isPending}
-                    onClick={() => handleAdvisoryPo(gap)}
-                  >
-                    Generate PO
-                  </button>
+                  {pendingPoNumber ? (
+                    <span className="status-pill status-reorder">
+                      Pending {pendingPoNumber}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="mini-action-btn is-berry"
+                      disabled={isPending}
+                      onClick={() => handleAdvisoryPo(gap)}
+                    >
+                      Generate PO
+                    </button>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

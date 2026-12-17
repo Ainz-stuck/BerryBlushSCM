@@ -1,6 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+function redirectWithCookies(
+  request: NextRequest,
+  source: NextResponse,
+  pathname: string
+) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  const redirectRes = NextResponse.redirect(url);
+  source.cookies.getAll().forEach((c) => redirectRes.cookies.set(c));
+  return redirectRes;
+}
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -30,37 +42,33 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+  const isServerAction =
+    request.method === "POST" && request.headers.has("next-action");
+  let profile: { status: string } | null = null;
 
-  if (user) {
-    const { data: profile } = await supabase
+  if (user && !isServerAction) {
+    const { data } = await supabase
       .from("users")
       .select("status")
       .eq("id", user.id)
       .maybeSingle();
+    profile = data;
 
     if (profile?.status === "Inactive") {
       await supabase.auth.signOut();
       if (pathname !== "/login") {
-        const url = request.nextUrl.clone();
-        url.pathname = "/login";
-        const redirectRes = NextResponse.redirect(url);
-        response.cookies.getAll().forEach((c) => redirectRes.cookies.set(c));
-        return redirectRes;
+        return redirectWithCookies(request, response, "/login");
       }
       return response;
     }
   }
 
   if (!user && pathname !== "/login") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+    return redirectWithCookies(request, response, "/login");
   }
 
-  if (user && pathname === "/login") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+  if (user && pathname === "/login" && profile && profile.status !== "Inactive") {
+    return redirectWithCookies(request, response, "/");
   }
 
   return response;

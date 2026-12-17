@@ -156,7 +156,7 @@ export async function transitionOrderAction(
     });
     if (error) throw new Error(error.message);
 
-    if (["Fulfilled", "Cancelled"].includes(validStatus)) {
+    if (validStatus === "Fulfilled") {
       const { error: fcErr } = await supabase.rpc("recompute_demand_forecasts", {
         p_promo_id: null,
         p_clear_promo: false,
@@ -658,9 +658,10 @@ export async function upsertPromotionAction(input: {
     if (error) throw new Error(error.message);
 
     if (input.id && isActivePromo) {
+      const isArchiving = payload.status === "Archived";
       const { error: fcErr } = await supabase.rpc("recompute_demand_forecasts", {
-        p_promo_id: input.id,
-        p_clear_promo: false,
+        p_promo_id: isArchiving ? null : input.id,
+        p_clear_promo: isArchiving,
       });
       if (fcErr) throw new Error(fcErr.message);
     }
