@@ -728,25 +728,33 @@ export async function updateUserRoleAction(input: {
       "Status"
     );
     const supabase = await createClient();
+    const { data: roleRow } = await supabase
+      .from("roles")
+      .select("name")
+      .eq("id", targetRoleId)
+      .maybeSingle();
+    if (!roleRow?.name) {
+      throw new Error("Selected role not found.");
+    }
 
     if (targetUserId === admin.id) {
-      const { data: roleRow } = await supabase
-        .from("roles")
-        .select("name")
-        .eq("id", targetRoleId)
-        .maybeSingle();
-      if (targetStatus === "Inactive" || roleRow?.name !== "Administrator") {
+      if (targetStatus === "Inactive" || roleRow.name !== "Administrator") {
         throw new Error(
           "Administrators cannot demote or deactivate their own account."
         );
       }
     }
 
+    const isSupplierRole = roleRow.name === "Supplier";
+    const linkedSupplierId = isSupplierRole
+      ? requireText(input.supplierId, "Linked supplier")
+      : null;
+
     const { error } = await supabase
       .from("users")
       .update({
         role_id: targetRoleId,
-        supplier_id: input.supplierId || null,
+        supplier_id: linkedSupplierId,
         department: requireText(input.department, "Department"),
         status: targetStatus,
       })

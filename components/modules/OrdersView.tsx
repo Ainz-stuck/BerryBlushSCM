@@ -33,8 +33,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
   >([]);
 
   const role = workspace.currentUser.role;
-  const canManageOrders = ["Order Staff", "Owner / Demand Planner", "Administrator"].includes(role);
-  const canPlaceOrders = canManageOrders || role === "Customer";
+  const canConfirmOrders = ["Order Staff", "Owner / Demand Planner", "Administrator"].includes(role);
+  const canTransitionOrders = canConfirmOrders || role === "Inventory Staff";
+  const canPlaceOrders = canConfirmOrders || role === "Customer";
 
   const q = searchQuery.trim().toLowerCase();
   const filteredOrders = workspace.orders.filter((o) => {
@@ -315,7 +316,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
                   <th>Items Ordered</th>
                   <th className="col-metric">Total</th>
                   <th>Status</th>
-                  {canManageOrders && <th>Workflow Actions</th>}
+                  {canTransitionOrders && <th>Workflow Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -344,10 +345,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ workspace }) => {
                         &#8369;{ord.totalAmount.toLocaleString()}
                       </td>
                       <td><span className={`status-pill ${statusClass}`}>{ord.status}</span></td>
-                      {canManageOrders && (
+                      {canTransitionOrders && (
                         <td>
                           <div className="row-actions-wrap">
-                            {(ord.status === "New" || ord.status === "Pending Stock") && (
+                            {canConfirmOrders && (ord.status === "New" || ord.status === "Pending Stock") && (
                               <>
                                 <button
                                   type="button"

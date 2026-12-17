@@ -91,7 +91,7 @@ export async function loadDashboardWorkspace(
           .from("stock_movements")
           .select("*, materials(name, unit)")
           .order("created_at", { ascending: false })
-          .limit(60)
+          .limit(12)
       : Promise.resolve({ data: [], error: null }),
     isStaff
       ? supabase.from("promotions").select("*, products(name)").order("start_date")
@@ -116,7 +116,9 @@ export async function loadDashboardWorkspace(
           .select("*, roles(id, name, scope_description)")
           .order("created_at")
       : Promise.resolve({ data: [], error: null }),
-    supabase.from("roles").select("*").order("id"),
+    canViewUsers
+      ? supabase.from("roles").select("*").order("id")
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const firstError = [
@@ -324,14 +326,19 @@ export async function loadDashboardWorkspace(
 
   let latestForecastDate = forecastsRes.data?.forecast_date ?? null;
   if (isStaff && latestForecastDate !== todayManilaStr) {
-    const { error: recomputeErr } = await supabase.rpc("recompute_demand_forecasts", {
-      p_promo_id: null,
-      p_clear_promo: false,
-    });
+    const { data: recomputeData, error: recomputeErr } = await supabase.rpc(
+      "recompute_demand_forecasts",
+      {
+        p_promo_id: null,
+        p_clear_promo: false,
+      }
+    );
     if (recomputeErr) {
       throw new Error(`Failed to refresh demand forecast: ${recomputeErr.message}`);
     }
-    latestForecastDate = todayManilaStr;
+    latestForecastDate =
+      (recomputeData as { forecast_date?: string } | null)?.forecast_date ??
+      todayManilaStr;
   }
   type DbForecastRow = {
     product_id: string;

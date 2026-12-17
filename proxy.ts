@@ -63,7 +63,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (!user && pathname !== "/login") {
+  if (!user && pathname !== "/login" && !isServerAction) {
     return redirectWithCookies(request, response, "/login");
   }
 

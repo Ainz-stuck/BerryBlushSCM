@@ -151,6 +151,10 @@ const m0009 = fs.readFileSync(
   path.resolve(process.cwd(), "supabase/migrations/0009_rls_stock_guard_and_planning_fixes.sql"),
   "utf8"
 );
+const m0010 = fs.readFileSync(
+  path.resolve(process.cwd(), "supabase/migrations/0010_security_and_rpc_hardening.sql"),
+  "utf8"
+);
 assert.match(m0003, /u\.status <> 'Inactive'/);
 assert.match(m0004, /CREATE OR REPLACE FUNCTION public\.touch_last_login/);
 assert.match(m0006, /IF v_role <> 'Owner \/ Demand Planner'/);
@@ -162,5 +166,11 @@ assert.match(m0009, /DROP POLICY IF EXISTS "purchasing_manage_po_items"/);
 assert.match(m0009, /DROP POLICY IF EXISTS "staff_insert_orders"/);
 assert.match(m0009, /trg_guard_material_stock_columns/);
 assert.match(m0009, /Archived promotions cannot be applied/);
+assert.match(m0010, /r\.name = 'Supplier'/);
+assert.match(m0010, /staff_read_recipes/);
+assert.match(m0010, /staff_read_promotions/);
+assert.match(m0010, /DROP POLICY IF EXISTS "purchasing_insert_pending_pos"/);
+assert.match(m0010, /trg_guard_active_forecast_promotion/);
+assert.match(m0010, /'forecast_date', v_today/);
 
 console.log("SCM validation & security checks passed.");

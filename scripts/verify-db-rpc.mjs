@@ -361,12 +361,33 @@ try {
   assert.ok(applyArchErr, "Archived promotion must be rejected by recompute_demand_forecasts");
   assert.match(applyArchErr.message, /Archived promotions cannot be applied/i);
 
-  const { roleClient: customerClient } = await createEphemeralClient("Customer", "cust");
+  const { roleClient: customerClient } = await createEphemeralClient(
+    "Customer",
+    "cust",
+    "Active",
+    creamMat.supplier_id
+  );
   const { data: otherOrders } = await customerClient
     .from("orders")
     .select("id")
     .eq("id", mappedOrd.order_id);
   assert.equal((otherOrders ?? []).length, 0, "Customer must not read another user's order");
+
+  // Verify 0010 RLS hardening: Customer cannot read recipes, promotions, or stale-linked supplier POs
+  const { data: leakedRecipes } = await customerClient.from("recipes").select("id");
+  assert.equal((leakedRecipes ?? []).length, 0, "Customer must not read recipes");
+  const { data: leakedPromos } = await customerClient.from("promotions").select("id");
+  assert.equal((leakedPromos ?? []).length, 0, "Customer must not read promotions");
+  const { data: staleSupPos } = await customerClient.from("purchase_orders").select("id");
+  assert.equal((staleSupPos ?? []).length, 0, "Customer with stale supplier_id must not read supplier POs");
+
+  const { error: directPoInsertErr } = await purchasingClient.from("purchase_orders").insert({
+    po_number: `FAKE-PO-${tempId}`,
+    supplier_id: creamMat.supplier_id,
+    status: "Pending Approval",
+    total_cost: 0,
+  });
+  assert.ok(directPoInsertErr, "Purchasing Staff must not directly insert empty POs");
 
   const { roleClient: inactiveClient } = await createEphemeralClient("Order Staff", "inactive", "Inactive");
   const { error: inactiveRpcErr } = await inactiveClient.rpc("confirm_order_and_reserve", {

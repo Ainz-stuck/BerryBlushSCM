@@ -31,20 +31,18 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
   const [notes, setNotes] = useState("");
 
   const toggleAddForm = () => {
+    const next = editingId ? true : !showAdd;
     setEditingId(null);
     setEventName("");
     setSurgeMultiplier("1.40");
     setTargetProductId("");
     setStatus("Upcoming");
     setNotes("");
-    setShowAdd((prev) => {
-      const next = editingId ? true : !prev;
-      if (next && !startDate) {
-        setStartDate(manilaDateDaysFromNow(0));
-        setEndDate(manilaDateDaysFromNow(2));
-      }
-      return next;
-    });
+    if (next) {
+      setStartDate(manilaDateDaysFromNow(0));
+      setEndDate(manilaDateDaysFromNow(2));
+    }
+    setShowAdd(next);
   };
 
   const openEditPromo = (promo: DashboardWorkspaceData["promotions"][number]) => {
@@ -268,7 +266,7 @@ export const PromotionsView: React.FC<PromotionsViewProps> = ({ workspace }) => 
                         Apply
                       </button>
                     )}
-                    {canManage && (
+                    {canManage && (!isApplied || canApplyOverride) && (
                       <>
                         <button
                           type="button"

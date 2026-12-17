@@ -113,7 +113,10 @@ export const ForecastReviewCard: React.FC<ForecastReviewCardProps> = ({
           </div>
 
           <div className="materials-grid">
-            {workspace.materialGaps.slice(0, 4).map((gap) => (
+            {[...workspace.materialGaps]
+              .sort((a, b) => b.shortageQty - a.shortageQty || b.requiredQty - a.requiredQty)
+              .slice(0, 4)
+              .map((gap) => (
               <div
                 key={gap.materialId}
                 className="material-chip"

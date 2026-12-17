@@ -160,7 +160,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
 
             <div className="review-card-body">
-              {workspace.materials.slice(0, 5).map((item) => {
+              {[...workspace.materials]
+                .sort((a, b) => {
+                  const rank = { Critical: 0, "Reorder Soon": 1, "In Stock": 2 };
+                  return (
+                    rank[a.status] - rank[b.status] ||
+                    a.availableQty / Math.max(1, a.maxCapacity) -
+                      b.availableQty / Math.max(1, b.maxCapacity)
+                  );
+                })
+                .slice(0, 5)
+                .map((item) => {
                 const percent = Math.min(
                   100,
                   Math.round((item.availableQty / Math.max(1, item.maxCapacity)) * 100)
